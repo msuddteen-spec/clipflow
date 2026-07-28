@@ -56,6 +56,7 @@ a { color: inherit; text-decoration: none; }
 .avatar-md { width: 35px; height: 35px; font-size: 13px; }
 .avatar-sm { width: 29px; height: 29px; font-size: 11px; }
 .avatar-lg { width: 52px; height: 52px; font-size: 20px; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 
 .app-main { min-width: 0; flex: 1; }
 .topbar { height: 76px; padding: 0 42px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: flex-end; background: rgba(255,255,255,.65); }

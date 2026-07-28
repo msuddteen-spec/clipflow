@@ -1,0 +1,6 @@
+-- ClipFlow development seed
+--
+-- Seed data is intentionally user-scoped and is not inserted automatically.
+-- Use the protected development seed action after signing in, or insert rows
+-- with the authenticated user's UUID in a local Supabase environment.
+-- Never use a production user's UUID in a committed seed file.
