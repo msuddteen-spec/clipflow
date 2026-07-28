@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { mockGenerationJobs } from "@/data/mock-generation-jobs";
 import { mockPostingKit } from "@/data/mock-posting-kit";
@@ -13,7 +13,7 @@ import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
 import { safeNextPath } from "@/lib/supabase/redirects";
 import { approveMockScene, assembleMockFinalVideo, createMockProject, generateMockStoryboard, startMockGeneration } from "@/lib/mock-services";
-import type { CreditWallet, GenerationJob, PostingKit, Product, Project, Scene, Storyboard, User } from "@/types/domain";
+import type { CreditWallet, GeneratedAsset, GenerationJob, PostingKit, Product, Project, Scene, Storyboard, User } from "@/types/domain";
 
 type CreateProjectInput = Partial<Project> & {
   requestId?: string;
@@ -38,6 +38,7 @@ type PrototypeContextValue = {
   storyboards: Storyboard[];
   scenes: Scene[];
   jobs: GenerationJob[];
+  generatedAssets: GeneratedAsset[];
   wallet: CreditWallet;
   postingKit: PostingKit;
   login: () => Promise<boolean>;
@@ -52,6 +53,8 @@ type PrototypeContextValue = {
   toggleSkipScene: (sceneId: string) => Promise<void>;
   startGeneration: (projectId: string, sceneIds: string[], requestId: string) => Promise<GenerationJob[]>;
   advanceJobs: (projectId: string, progress: number) => void;
+  refreshGeneration: (projectId: string) => Promise<{ project: Project; jobs: GenerationJob[]; scenes: Scene[]; assets: GeneratedAsset[] }>;
+  executeGenerationJob: (jobId: string) => Promise<GenerationJob>;
   retryScene: (sceneId: string) => Promise<void>;
   selectScene: (sceneId: string) => void;
   assembleFinal: (projectId: string, requestId: string) => Promise<GenerationJob>;
@@ -68,8 +71,8 @@ const BACKEND_ERROR_MESSAGE = "โหลดข้อมูลจาก Supabase 
 const makeId = (prefix: string) => `${prefix}-${crypto.randomUUID?.() ?? Date.now()}`;
 const configured = isSupabaseConfigured();
 
-const defaultState = () => ({ user: null as User | null, unlimitedGeneration: true, products: mockProducts, projects: mockProjects, storyboards: mockStoryboards, scenes: mockScenes, jobs: mockGenerationJobs, wallet: mockWallet, postingKit: mockPostingKit });
-const emptyBackendState = () => ({ user: null as User | null, unlimitedGeneration: false, products: [], projects: [], storyboards: [], scenes: [], jobs: [], wallet: { userId: "", balanceSatang: 0, freeSceneCredits: 0, updatedAt: new Date().toISOString() }, postingKit: { projectId: "", finalVideoUrl: "", cleanVideoUrl: "", covers: [], captions: [], hashtags: [], pinnedComments: [], replyTemplates: [], checklist: [] } as PostingKit });
+const defaultState = () => ({ user: null as User | null, unlimitedGeneration: true, products: mockProducts, projects: mockProjects, storyboards: mockStoryboards, scenes: mockScenes, jobs: mockGenerationJobs, generatedAssets: [] as GeneratedAsset[], wallet: mockWallet, postingKit: mockPostingKit });
+const emptyBackendState = () => ({ user: null as User | null, unlimitedGeneration: false, products: [], projects: [], storyboards: [], scenes: [], jobs: [], generatedAssets: [], wallet: { userId: "", balanceSatang: 0, freeSceneCredits: 0, updatedAt: new Date().toISOString() }, postingKit: { projectId: "", finalVideoUrl: "", cleanVideoUrl: "", covers: [], captions: [], hashtags: [], pinnedComments: [], replyTemplates: [], checklist: [] } as PostingKit });
 const initialState = configured ? emptyBackendState() : defaultState();
 const PrototypeContext = createContext<PrototypeContextValue | null>(null);
 
@@ -83,6 +86,8 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState(initialState);
   const [hydrated, setHydrated] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
+  const stateRef = useRef(state);
+  useEffect(() => { stateRef.current = state; }, [state]);
 
   const refreshBackendState = useCallback(async () => {
     try {
@@ -290,6 +295,44 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
     return jobs;
   }, []);
 
+  const refreshGeneration = useCallback(async (projectId: string) => {
+    if (!configured) {
+      const current = stateRef.current;
+      const project = current.projects.find((item) => item.id === projectId);
+      if (!project) throw new Error("NOT_FOUND");
+      return { project, jobs: current.jobs.filter((job) => job.projectId === projectId), scenes: current.scenes.filter((scene) => current.storyboards.some((storyboard) => storyboard.projectId === projectId && storyboard.id === scene.storyboardId)), assets: current.generatedAssets.filter((asset) => asset.projectId === projectId) };
+    }
+    try {
+      const data = await readJson<{ project: Project; jobs: GenerationJob[]; scenes: Scene[]; assets: GeneratedAsset[] }>(await fetch(`/api/projects/${projectId}/generation`, { cache: "no-store" }));
+      setDataError(null);
+      setState((current) => ({ ...current, projects: [data.project, ...current.projects.filter((item) => item.id !== projectId)], jobs: [...data.jobs, ...current.jobs.filter((item) => item.projectId !== projectId)], scenes: [...data.scenes, ...current.scenes.filter((item) => !data.scenes.some((next) => next.id === item.id))], generatedAssets: [...data.assets, ...current.generatedAssets.filter((item) => item.projectId !== projectId)] }));
+      return data;
+    } catch (error) {
+      setDataError(BACKEND_ERROR_MESSAGE);
+      throw error;
+    }
+  }, []);
+
+  const executeGenerationJob = useCallback(async (jobId: string) => {
+    if (!configured) {
+      const job = stateRef.current.jobs.find((item) => item.id === jobId);
+      if (!job) throw new Error("NOT_FOUND");
+      const progress = job.progress >= 70 ? 100 : job.progress >= 35 ? 70 : 35;
+      const nextJob = { ...job, progress, status: progress >= 100 ? "succeeded" as const : "processing" as const, startedAt: job.startedAt ?? new Date().toISOString(), completedAt: progress >= 100 ? new Date().toISOString() : job.completedAt };
+      setState((current) => ({ ...current, jobs: current.jobs.map((item) => item.id === jobId ? nextJob : item), scenes: current.scenes.map((scene) => scene.id === job.sceneId ? { ...scene, status: progress >= 100 ? "ready_for_review" as const : "processing" as const } : scene) }));
+      return nextJob;
+    }
+    try {
+      const data = await readJson<{ job: GenerationJob }>(await fetch(`/api/generation-jobs/${jobId}/execute`, { method: "POST" }));
+      setDataError(null);
+      setState((current) => ({ ...current, jobs: [data.job, ...current.jobs.filter((item) => item.id !== jobId)] }));
+      return data.job;
+    } catch (error) {
+      setDataError(BACKEND_ERROR_MESSAGE);
+      throw error;
+    }
+  }, []);
+
   const advanceJobs = useCallback((projectId: string, progress: number) => {
     if (configured) {
       setState((current) => ({ ...current, jobs: current.jobs.map((job) => job.projectId === projectId && (job.status === "processing" || job.status === "queued") ? { ...job, progress, status: progress >= 100 ? "succeeded" : "processing" } : job), scenes: current.scenes.map((scene) => { const job = current.jobs.find((item) => item.sceneId === scene.id && item.projectId === projectId); return job ? { ...scene, status: progress >= 100 ? "ready_for_review" : "processing" } : scene; }), projects: current.projects.map((project) => project.id === projectId ? { ...project, status: progress >= 100 ? "scene_review" : "generating" } : project) }));
@@ -356,7 +399,7 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
   const selectCover = useCallback((coverId: string) => setState((current) => ({ ...current, postingKit: { ...current.postingKit, covers: current.postingKit.covers.map((cover) => ({ ...cover, selected: cover.id === coverId })) } })), []);
   const toggleChecklist = useCallback((itemId: string) => setState((current) => ({ ...current, postingKit: { ...current.postingKit, checklist: current.postingKit.checklist.map((item) => item.id === itemId ? { ...item, checked: !item.checked } : item) } })), []);
 
-  const value = useMemo<PrototypeContextValue>(() => ({ hydrated, dataError, ...state, login, completeOnboarding, logout, retryBackendState: refreshBackendState, resetDemo, createProject, generateStoryboard, updateScene, approveScene, toggleSkipScene, startGeneration, advanceJobs, retryScene, selectScene, assembleFinal, selectCaption, selectCover, toggleChecklist, findProject: (id) => state.projects.find((project) => project.id === id), findStoryboard: (id) => state.storyboards.find((storyboard) => storyboard.projectId === id), projectScenes: (id) => state.scenes.filter((scene) => { const storyboard = state.storyboards.find((item) => item.projectId === id); return storyboard?.id === scene.storyboardId; }) }), [hydrated, dataError, state, login, completeOnboarding, logout, refreshBackendState, resetDemo, createProject, generateStoryboard, updateScene, approveScene, toggleSkipScene, startGeneration, advanceJobs, retryScene, selectScene, assembleFinal, selectCaption, selectCover, toggleChecklist]);
+  const value = useMemo<PrototypeContextValue>(() => ({ hydrated, dataError, ...state, login, completeOnboarding, logout, retryBackendState: refreshBackendState, resetDemo, createProject, generateStoryboard, updateScene, approveScene, toggleSkipScene, startGeneration, advanceJobs, refreshGeneration, executeGenerationJob, retryScene, selectScene, assembleFinal, selectCaption, selectCover, toggleChecklist, findProject: (id) => state.projects.find((project) => project.id === id), findStoryboard: (id) => state.storyboards.find((storyboard) => storyboard.projectId === id), projectScenes: (id) => state.scenes.filter((scene) => { const storyboard = state.storyboards.find((item) => item.projectId === id); return storyboard?.id === scene.storyboardId; }) }), [hydrated, dataError, state, login, completeOnboarding, logout, refreshBackendState, resetDemo, createProject, generateStoryboard, updateScene, approveScene, toggleSkipScene, startGeneration, advanceJobs, refreshGeneration, executeGenerationJob, retryScene, selectScene, assembleFinal, selectCaption, selectCover, toggleChecklist]);
   return <PrototypeContext.Provider value={value}>{children}</PrototypeContext.Provider>;
 }
 

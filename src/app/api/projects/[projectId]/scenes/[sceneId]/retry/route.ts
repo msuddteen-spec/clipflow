@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { MOCK_PRICING } from "@/lib/domain/cost";
+import { canRetryGenerationScene } from "@/lib/domain/generation-lifecycle";
 import { isUnlimitedGenerationEnabled } from "@/lib/feature-flags/server";
 import { getAuthContext } from "@/lib/supabase/context";
 import { mapJob, mapProject, mapScene } from "@/lib/supabase/mappers";
@@ -29,7 +30,7 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   const scene = sceneResult.data;
   if (scene.retry_count >= scene.max_retries) return NextResponse.json({ error: "RETRY_LIMIT_REACHED" }, { status: 400 });
-  if (!["failed", "ready_for_review", "rejected"].includes(scene.status)) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
+  if (!canRetryGenerationScene(scene.status, scene.retry_count, scene.max_retries)) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
 
   const attemptNumber = scene.retry_count + 2;
   const idempotencyKey = `retry:${projectId}:${sceneId}:${attemptNumber}`;
@@ -62,8 +63,13 @@ export async function POST(request: Request, { params }: RouteContext) {
     created_at: now,
   }).select("*").single();
   if (job.error || !job.data) {
-    if (freeCreditKey) await supabase.rpc("release_free_scene_credit", { p_idempotency_key: freeCreditKey });
-    return NextResponse.json({ error: job.error?.code === "23505" ? "DUPLICATE_REQUEST" : "DATABASE_ERROR" }, { status: 409 });
+    if (job.error?.code !== "23505") {
+      if (freeCreditKey) await supabase.rpc("release_free_scene_credit", { p_idempotency_key: freeCreditKey });
+      return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
+    }
+    const concurrentJob = await supabase.from("generation_jobs").select("*").eq("workspace_id", workspace.id).eq("idempotency_key", idempotencyKey).maybeSingle();
+    if (concurrentJob.error || !concurrentJob.data) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
+    return NextResponse.json({ job: mapJob(concurrentJob.data), scene: mapScene(scene), project: mapProject(projectResult.data) });
   }
 
   const updatedScene = await supabase.from("scenes").update({ retry_count: scene.retry_count + 1, status: "queued" }).eq("id", sceneId).eq("workspace_id", workspace.id).select("*").single();
@@ -72,7 +78,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (updatedProject.error || !updatedProject.data) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
 
   try {
-    await recordActivity({ workspaceId: workspace.id, userId: user.id, projectId, action: "generation_retry_started", entityType: "generation_job", entityId: job.data.id, metadata: { sceneId, attemptNumber } });
+    await recordActivity({ workspaceId: workspace.id, userId: user.id, projectId, action: "generation_retried", entityType: "generation_job", entityId: job.data.id, metadata: { sceneId, attemptNumber } });
   } catch {
     return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
   }

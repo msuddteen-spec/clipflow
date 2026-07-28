@@ -24,6 +24,8 @@ describe("product image validation", () => {
     ["photo.jpeg", "image/jpeg"],
     ["photo.png", "image/png"],
     ["photo.webp", "image/webp"],
+    ["photo.heic", "image/heic"],
+    ["photo.heif", "image/heif"],
   ])("accepts %s", (name, type) => {
     expect(getProductImageValidationError({ name, type, size: 1024 })).toBeNull();
   });

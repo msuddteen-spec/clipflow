@@ -107,6 +107,19 @@ describe("generation route", () => {
     expect(context.supabase.rpc).not.toHaveBeenCalled();
   });
 
+  it("reuses an active job even when a repeated click has a new request id", async () => {
+    mocks.isUnlimitedGenerationEnabled.mockReturnValue(true);
+    const activeJob = { id: "77777777-7777-4777-8777-777777777777", workspace_id: workspaceId, project_id: projectId, scene_id: sceneId, created_by: userId, job_type: "video", status: "processing", progress: 35, attempt_number: 1, max_attempts: 2, idempotency_key: "older-request:scene", estimated_cost_satang: 600, actual_cost_satang: 0, error_message: null, created_at: "", started_at: "", completed_at: null };
+    const context = makeContext({ existingJobs: [activeJob] });
+    mocks.getAuthContext.mockResolvedValue(context);
+
+    const response = await POST(request({ sceneIds: [sceneId], requestId: "new-request" }), { params: Promise.resolve({ projectId }) });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).jobs[0].id).toBe(activeJob.id);
+    expect(context.supabase.from.mock.calls.filter(([table]) => table === "generation_jobs")).toHaveLength(1);
+  });
+
   it("keeps normal wallet validation when unlimited mode is disabled", async () => {
     mocks.isUnlimitedGenerationEnabled.mockReturnValue(false);
     const context = makeContext({ walletBalanceSatang: 0 });

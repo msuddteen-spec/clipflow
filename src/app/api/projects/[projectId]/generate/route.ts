@@ -39,9 +39,14 @@ export async function POST(request: Request, { params }: RouteContext) {
   const cost = calculateGenerationCost(project, (scenesResult.data ?? []).map((scene) => ({ status: "approved" as const, generationMethod: scene.generation_method as "ai_video" | "still_motion" | "storyboard_only" })));
   if (plan.checkBudget && !cost.withinBudget) return NextResponse.json({ error: "BUDGET_EXCEEDED" }, { status: 400 });
 
-  const existingJobsResult = await supabase.from("generation_jobs").select("*").eq("project_id", projectId).eq("workspace_id", workspace.id).like("idempotency_key", `${parsed.data.requestId}:%`);
+  const existingJobsResult = await supabase.from("generation_jobs").select("*").eq("project_id", projectId).eq("workspace_id", workspace.id).in("job_type", ["video"]);
   if (existingJobsResult.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
-  const existingByScene = new Map((existingJobsResult.data ?? []).filter((job) => job.scene_id).map((job) => [job.scene_id as string, job]));
+  const requestedIds = new Set(parsed.data.sceneIds);
+  const relevantJobs = (existingJobsResult.data ?? []).filter((job) => {
+    if (!job.scene_id || !requestedIds.has(job.scene_id)) return false;
+    return job.idempotency_key.startsWith(`${parsed.data.requestId}:`) || job.status === "queued" || job.status === "processing";
+  });
+  const existingByScene = new Map(relevantJobs.map((job) => [job.scene_id as string, job]));
   const missingScenes = (scenesResult.data ?? []).filter((scene) => !existingByScene.has(scene.id));
   const paidScenes = missingScenes.filter((scene) => scene.generation_method !== "storyboard_only");
   const needsFreeCredit = plan.useCredits && project.budgetType === "free" && paidScenes.some((scene) => scene.generation_method === "ai_video");
@@ -80,19 +85,27 @@ export async function POST(request: Request, { params }: RouteContext) {
   }));
   const inserted = insertRows.length ? await supabase.from("generation_jobs").insert(insertRows).select("*") : { data: [], error: null };
   if (inserted.error) {
-    if (needsFreeCredit) await supabase.rpc("release_free_scene_credit", { p_idempotency_key: `${parsed.data.requestId}:free-credit` });
-    return NextResponse.json({ error: inserted.error.code === "23505" ? "DUPLICATE_REQUEST" : "DATABASE_ERROR" }, { status: 409 });
+    if (inserted.error.code !== "23505") {
+      if (needsFreeCredit) await supabase.rpc("release_free_scene_credit", { p_idempotency_key: `${parsed.data.requestId}:free-credit` });
+      return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
+    }
+    const concurrentJobs = await supabase.from("generation_jobs").select("*").eq("project_id", projectId).eq("workspace_id", workspace.id).like("idempotency_key", `${parsed.data.requestId}:%`);
+    if (concurrentJobs.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
+    const concurrentProject = { ...project, status: "generating" as const };
+    return NextResponse.json({ project: concurrentProject, jobs: (concurrentJobs.data ?? []).map(mapJob), cost });
   }
 
-  const allJobs = [...(existingJobsResult.data ?? []), ...(inserted.data ?? [])];
+  const allJobs = [...existingByScene.values(), ...(inserted.data ?? [])];
   const sceneUpdate = await supabase.from("scenes").update({ status: "queued" }).eq("project_id", projectId).eq("workspace_id", workspace.id).in("id", parsed.data.sceneIds);
   if (sceneUpdate.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
   const projectUpdate = await supabase.from("projects").update({ status: "generating" }).eq("id", projectId).eq("workspace_id", workspace.id);
   if (projectUpdate.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
-  try {
-    await recordActivity({ workspaceId: workspace.id, userId: user.id, projectId, action: "generation_started", entityType: "project", entityId: projectId, metadata: { jobIds: (inserted.data ?? []).map((job) => job.id), sceneIds: missingScenes.map((scene) => scene.id), cost, unlimited_generation: unlimitedGeneration } });
-  } catch {
-    return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
+  if ((inserted.data ?? []).length > 0) {
+    try {
+      await recordActivity({ workspaceId: workspace.id, userId: user.id, projectId, action: "generation_submitted", entityType: "project", entityId: projectId, metadata: { jobIds: (inserted.data ?? []).map((job) => job.id), sceneIds: missingScenes.map((scene) => scene.id), cost, unlimited_generation: unlimitedGeneration } });
+    } catch {
+      return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
+    }
   }
 
   return NextResponse.json({ project: { ...project, status: "generating" }, jobs: allJobs.map(mapJob), cost });

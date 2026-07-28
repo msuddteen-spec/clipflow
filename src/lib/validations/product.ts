@@ -7,6 +7,8 @@ export const PRODUCT_IMAGE_TYPES = {
   ".jpeg": "image/jpeg",
   ".png": "image/png",
   ".webp": "image/webp",
+  ".heic": "image/heic",
+  ".heif": "image/heif",
 } as const;
 
 export const productFormSchema = z.object({
@@ -30,7 +32,7 @@ export function getProductImageValidationError(file: Pick<File, "name" | "type" 
   const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
   const expectedMime = PRODUCT_IMAGE_TYPES[extension as keyof typeof PRODUCT_IMAGE_TYPES];
 
-  if (!expectedMime || file.type !== expectedMime) return "รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP เท่านั้น";
+  if (!expectedMime || file.type !== expectedMime) return "รองรับเฉพาะไฟล์ JPG, PNG, WebP หรือรูปจาก iPhone (HEIC) เท่านั้น";
   if (file.size > MAX_PRODUCT_IMAGE_BYTES) return "รูปสินค้าต้องมีขนาดไม่เกิน 10 MB";
   return null;
 }

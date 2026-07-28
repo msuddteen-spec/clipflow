@@ -6,6 +6,7 @@ import { isUnlimitedGenerationEnabled } from "@/lib/feature-flags/server";
 import { getAuthContext } from "@/lib/supabase/context";
 import { mapJob } from "@/lib/supabase/mappers";
 import { recordActivity } from "@/lib/supabase/activity";
+import { GenerationExecutionError, executeMockVideoJob } from "@/lib/server/generation-execution";
 
 const inputSchema = z.object({ progress: z.number().int().min(0).max(100), status: z.enum(["processing", "succeeded", "failed"]).optional() });
 type RouteContext = { params: Promise<{ jobId: string }> };
@@ -21,6 +22,25 @@ export async function POST(request: Request, { params }: RouteContext) {
   const jobResult = await supabase.from("generation_jobs").select("*").eq("id", jobId).eq("workspace_id", workspace.id).maybeSingle();
   if (jobResult.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
   if (!jobResult.data) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+
+  if (jobResult.data.job_type === "video") {
+    try {
+      const result = await executeMockVideoJob({
+        supabase,
+        user,
+        workspace,
+        jobId,
+        options: { requestedProgress: parsed.data.progress, requestedStatus: parsed.data.status },
+      });
+      return NextResponse.json({ job: result.job });
+    } catch (error) {
+      if (error instanceof GenerationExecutionError) {
+        const status = error.code === "NOT_FOUND" ? 404 : error.code === "INVALID_STATUS_TRANSITION" ? 409 : error.code === "INVALID_JOB" ? 400 : 500;
+        return NextResponse.json({ error: error.code }, { status });
+      }
+      return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
+    }
+  }
 
   const terminal = parsed.data.status === "failed" ? "failed" : parsed.data.progress >= 100 ? "succeeded" : "processing";
   const now = new Date().toISOString();

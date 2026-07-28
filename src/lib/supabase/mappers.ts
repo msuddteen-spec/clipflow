@@ -1,5 +1,5 @@
-import type { CreditWallet, GenerationJob, Product, ProductAsset, Project, Scene, Storyboard, User } from "@/types/domain";
-import type { CreditWalletRow, GenerationJobRow, ProductAssetRow, ProductRow, ProjectRow, SceneRow, StoryboardRow } from "@/types/database";
+import type { CreditWallet, GeneratedAsset, GenerationJob, Product, ProductAsset, Project, Scene, Storyboard, User } from "@/types/domain";
+import type { CreditWalletRow, GeneratedAssetRow, GenerationJobRow, ProductAssetRow, ProductRow, ProjectRow, SceneRow, StoryboardRow } from "@/types/database";
 
 function stringArray(value: unknown) {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -69,6 +69,10 @@ export function mapScene(row: SceneRow, signedUrl = ""): Scene {
 
 export function mapJob(row: Pick<GenerationJobRow, "id" | "project_id" | "scene_id" | "job_type" | "status" | "progress" | "attempt_number" | "max_attempts" | "estimated_cost_satang" | "actual_cost_satang" | "error_message" | "created_at" | "started_at" | "completed_at">): GenerationJob {
   return { id: row.id, projectId: row.project_id, sceneId: row.scene_id ?? undefined, type: row.job_type as GenerationJob["type"], status: row.status as GenerationJob["status"], progress: row.progress, attemptNumber: row.attempt_number, maxAttempts: row.max_attempts, estimatedCostSatang: row.estimated_cost_satang, actualCostSatang: row.actual_cost_satang, errorMessage: row.error_message ?? undefined, createdAt: row.created_at, startedAt: row.started_at ?? undefined, completedAt: row.completed_at ?? undefined };
+}
+
+export function mapGeneratedAsset(row: GeneratedAssetRow): GeneratedAsset {
+  return { id: row.id, projectId: row.project_id, sceneId: row.scene_id ?? undefined, generationJobId: row.generation_job_id ?? "", type: row.asset_type as GeneratedAsset["type"], url: "", resolution: row.resolution ?? "720p", durationSeconds: row.duration_seconds ?? undefined, status: row.status as GeneratedAsset["status"], createdAt: row.created_at };
 }
 
 export function mapWallet(row: CreditWalletRow, userId: string): CreditWallet {
