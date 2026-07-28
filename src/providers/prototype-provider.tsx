@@ -16,7 +16,10 @@ import { approveMockScene, assembleMockFinalVideo, createMockProject, generateMo
 import type { CreditWallet, GenerationJob, PostingKit, Product, Project, Scene, Storyboard, User } from "@/types/domain";
 
 type CreateProjectInput = Partial<Project> & {
+  requestId?: string;
   productName?: string;
+  category?: string;
+  description?: string;
   sellingPoints?: string;
   targetAudience?: string;
   priceSatang?: number;
@@ -184,7 +187,10 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
       const form = new FormData();
       const fields: Record<string, string | number | undefined> = {
         productId: input.productId,
+        requestId: input.requestId,
         productName: input.productName ?? input.name,
+        category: input.category,
+        description: input.description,
         sellingPoints: input.sellingPoints,
         audience: input.targetAudience,
         priceSatang: input.priceSatang,

@@ -70,7 +70,7 @@ function makeDatabase(initial: Record<string, Row[]> = {}) {
           if (tableName === "workspace_members") return row.workspace_id === payload?.workspace_id && row.user_id === payload?.user_id;
           return false;
         });
-        if (duplicate && operation === "insert") return { data: null, error: { code: "23505", message: "duplicate key" } };
+        if (duplicate && operation === "insert") return { data: null, error: { code: "23505", message: "duplicate key", details: null, hint: null } };
         if (duplicate && ignoreDuplicates) return { data: null, error: null };
         const row = { id: `${tableName}-${nextId++}`, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...payload };
         rows.push(row);
@@ -153,7 +153,7 @@ describe("profile bootstrap stage", () => {
     const profileBuilder = database.admin.from("profiles");
     profileBuilder.maybeSingle.mockResolvedValueOnce({
       data: null,
-      error: { code: "42501", message: "permission denied for table profiles", details: "permission denied", hint: null },
+      error: { code: "42501", message: "permission denied for table profiles", details: "permission denied", hint: null } as never,
     });
     database.admin.from.mockImplementationOnce(() => profileBuilder);
     mocks.createAdminClient.mockReturnValue(database.admin);

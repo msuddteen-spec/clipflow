@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MockStoryboardGenerator } from "@/lib/mock-services/server-storyboard";
+import { buildMockProductAnalysis, getCreationRecordId } from "@/lib/domain/creation";
 
 describe("MockStoryboardGenerator", () => {
   it("creates deterministic Thai storyboard scenes without an external service", async () => {
@@ -10,6 +11,13 @@ describe("MockStoryboardGenerator", () => {
     });
     expect(result.scenes).toHaveLength(4);
     expect(result.hookText).toContain("เครื่องปั่นพกพา");
+    expect(result.scenes.map((scene) => scene.sceneType)).toEqual(["hook", "demo", "benefit", "cta"]);
     expect(result.scenes.at(-1)?.generationMethod).toBe("still_motion");
+  });
+
+  it("uses the same record id for a retried creation request", () => {
+    const requestId = "11111111-1111-4111-8111-111111111111";
+    expect(getCreationRecordId(requestId)).toBe(requestId);
+    expect(buildMockProductAnalysis({ category: "เครื่องใช้ไฟฟ้า", sellingPoints: ["พกพาสะดวก"], audience: "พนักงานออฟฟิศ" })).toEqual({ source: "deterministic_form_analysis", category: "เครื่องใช้ไฟฟ้า", sellingPoints: ["พกพาสะดวก"], audience: "พนักงานออฟฟิศ" });
   });
 });

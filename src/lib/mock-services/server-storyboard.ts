@@ -25,7 +25,7 @@ export type StoryboardGenerationResult = {
   }>;
 };
 
-const sceneTypes = ["hook", "problem", "demo", "benefit", "cta"] as const;
+const sceneTypes = ["hook", "demo", "benefit", "cta", "cta"] as const;
 
 export class MockStoryboardGenerator {
   async generate({ product, project }: StoryboardGenerationInput): Promise<StoryboardGenerationResult> {
@@ -42,7 +42,7 @@ export class MockStoryboardGenerator {
         const sceneNumber = index + 1;
         const startSecond = Number((index * durationPerScene).toFixed(1));
         const endSecond = Number(((index + 1) * durationPerScene).toFixed(1));
-        const sceneType = sceneTypes[Math.min(index, sceneTypes.length - 1)];
+        const sceneType = sceneTypes[sceneCount === 4 ? index : Math.min(index, sceneTypes.length - 1)];
         const method = index === sceneCount - 1 ? "still_motion" : "ai_video";
         return {
           sceneNumber,
