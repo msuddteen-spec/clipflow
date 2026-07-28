@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">ClipFlow</title>
+  <desc id="desc">ClipFlow play mark</desc>
+  <rect width="512" height="512" rx="116" fill="#6d5ce7"/>
+  <path d="M220 145c-13-8-30 1-30 17v188c0 16 17 25 30 17l145-94c12-8 12-26 0-34l-145-94Z" fill="#fff"/>
+  <path d="M142 129c-28 35-43 78-43 127s15 92 43 127" fill="none" stroke="#d9d3ff" stroke-linecap="round" stroke-width="24"/>
+</svg>
