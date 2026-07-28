@@ -17,6 +17,36 @@ type BootstrapResult = {
   wallet: CreditWalletRow;
 };
 
+export type BootstrapStageErrorCode = "PROFILE_LOOKUP_FAILED" | "PROFILE_CREATE_FAILED";
+
+export class BootstrapStageError extends Error {
+  readonly code: BootstrapStageErrorCode;
+  readonly cause: unknown;
+
+  constructor(code: BootstrapStageErrorCode, cause: unknown) {
+    super(code);
+    this.name = "BootstrapStageError";
+    this.code = code;
+    this.cause = cause;
+  }
+}
+
+function describeSupabaseError(error: unknown) {
+  if (!error || typeof error !== "object") return { code: undefined, message: String(error), details: undefined, hint: undefined };
+  const value = error as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+  return {
+    code: typeof value.code === "string" ? value.code : undefined,
+    message: typeof value.message === "string" ? value.message : undefined,
+    details: typeof value.details === "string" ? value.details : undefined,
+    hint: typeof value.hint === "string" ? value.hint : undefined,
+  };
+}
+
+function profileStageError(code: BootstrapStageErrorCode, error: unknown): BootstrapStageError {
+  console.error(`[bootstrap] ${code}`, describeSupabaseError(error));
+  return new BootstrapStageError(code, error);
+}
+
 function getMetadataString(metadata: User["user_metadata"], ...keys: string[]) {
   for (const key of keys) {
     const value = metadata?.[key];
@@ -38,7 +68,7 @@ export async function ensureUserBootstrap(user: User): Promise<BootstrapResult> 
     .select("*")
     .eq("id", user.id)
     .maybeSingle();
-  if (profileLookupError) throw profileLookupError;
+  if (profileLookupError) throw profileStageError("PROFILE_LOOKUP_FAILED", profileLookupError);
 
   const profilePayload = {
     id: user.id,
@@ -47,12 +77,31 @@ export async function ensureUserBootstrap(user: User): Promise<BootstrapResult> 
     avatar_url: avatarUrl ?? null,
     onboarding_completed: existingProfile?.onboarding_completed ?? false,
   };
-  const { data: profile, error: profileError } = await admin
-    .from("profiles")
-    .upsert(profilePayload, { onConflict: "id" })
-    .select("*")
-    .single();
-  if (profileError || !profile) throw profileError ?? new Error("Profile bootstrap failed");
+  let profile = existingProfile;
+  if (!profile) {
+    const { data: createdProfile, error: profileCreateError } = await admin
+      .from("profiles")
+      .insert(profilePayload)
+      .select("*")
+      .single();
+    if (profileCreateError?.code === "23505") {
+      const { data: racedProfile, error: racedProfileError } = await admin
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .single();
+      if (racedProfileError || !racedProfile) {
+        throw profileStageError("PROFILE_CREATE_FAILED", racedProfileError ?? new Error("Profile bootstrap race recovery failed"));
+      }
+      profile = racedProfile;
+    } else if (profileCreateError || !createdProfile) {
+      throw profileStageError("PROFILE_CREATE_FAILED", profileCreateError ?? new Error("Profile bootstrap failed"));
+    } else {
+      profile = createdProfile;
+    }
+  }
+
+  if (!profile) throw profileStageError("PROFILE_CREATE_FAILED", new Error("Profile bootstrap returned no row"));
 
   const { data: existingWorkspace, error: workspaceLookupError } = await admin
     .from("workspaces")

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { ensureUserBootstrap } from "@/lib/supabase/bootstrap";
+import { BootstrapStageError, ensureUserBootstrap } from "@/lib/supabase/bootstrap";
 import { getAuthContext } from "@/lib/supabase/context";
 import { mapJob, mapProduct, mapProject, mapScene, mapStoryboard, mapWallet, mapProfileToUser } from "@/lib/supabase/mappers";
 import { createClient } from "@/lib/supabase/server";
@@ -15,8 +15,9 @@ export async function GET() {
 
   try {
     await ensureUserBootstrap(authUser);
-  } catch {
-    return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
+  } catch (error) {
+    const code = error instanceof BootstrapStageError ? error.code : "DATABASE_ERROR";
+    return NextResponse.json({ error: code }, { status: 500 });
   }
 
   const context = await getAuthContext();
