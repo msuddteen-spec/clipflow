@@ -27,3 +27,21 @@ export async function recordActivity(input: ActivityInput) {
 
   if (error) throw error;
 }
+
+export async function recordActivityOnce(input: ActivityInput, idempotencyKey: string) {
+  const admin = createAdminClient();
+  const { data: existing, error: lookupError } = await admin
+    .from("activity_logs")
+    .select("id")
+    .eq("workspace_id", input.workspaceId)
+    .eq("action", input.action)
+    .contains("metadata", { idempotency_key: idempotencyKey })
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+  if (existing) return;
+
+  await recordActivity({
+    ...input,
+    metadata: { ...(input.metadata ?? {}), idempotency_key: idempotencyKey },
+  });
+}

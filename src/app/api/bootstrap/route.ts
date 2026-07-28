@@ -1,12 +1,26 @@
 import { NextResponse } from "next/server";
 
+import { ensureUserBootstrap } from "@/lib/supabase/bootstrap";
 import { getAuthContext } from "@/lib/supabase/context";
 import { mapJob, mapProduct, mapProject, mapScene, mapStoryboard, mapWallet, mapProfileToUser } from "@/lib/supabase/mappers";
+import { createClient } from "@/lib/supabase/server";
 import type { ProductAssetRow } from "@/types/database";
 
 export async function GET() {
+  const authClient = await createClient();
+  const {
+    data: { user: authUser },
+  } = await authClient.auth.getUser();
+  if (!authUser) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
+
+  try {
+    await ensureUserBootstrap(authUser);
+  } catch {
+    return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
+  }
+
   const context = await getAuthContext();
-  if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
+  if (!context) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
 
   const { supabase, user, workspace } = context;
   const [profileResult, productsResult, assetsResult, projectsResult, storyboardsResult, scenesResult, jobsResult, walletResult] = await Promise.all([

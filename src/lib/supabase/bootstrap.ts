@@ -2,6 +2,7 @@ import "server-only";
 
 import type { User } from "@supabase/supabase-js";
 
+import { recordActivityOnce } from "@/lib/supabase/activity";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   CreditWalletRow,
@@ -155,6 +156,15 @@ export async function ensureUserBootstrap(user: User): Promise<BootstrapResult> 
     });
     if (welcomeTransactionError && welcomeTransactionError.code !== "23505") throw welcomeTransactionError;
   }
+
+  await recordActivityOnce({
+    workspaceId: workspace.id,
+    userId: user.id,
+    action: "workspace_bootstrapped",
+    entityType: "workspace",
+    entityId: workspace.id,
+    metadata: { source: "auth_callback" },
+  }, `workspace-bootstrap:${workspace.id}`);
 
   return { profile, workspace, wallet };
 }

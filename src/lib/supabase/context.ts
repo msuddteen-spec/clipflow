@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ensureUserBootstrap } from "@/lib/supabase/bootstrap";
 import { createClient } from "@/lib/supabase/server";
 import type { ProfileRow, WorkspaceRow } from "@/types/database";
 
@@ -16,19 +17,26 @@ export async function getAuthContext() {
     data: { user },
     error: userError,
   } = await supabase.auth.getUser();
-  if (userError || !user) return null;
+  if (!user) return null;
+  if (userError) throw userError;
 
-  const [{ data: profile, error: profileError }, { data: workspace, error: workspaceError }] =
-    await Promise.all([
-      supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-      supabase
-        .from("workspaces")
-        .select("*")
-        .eq("owner_user_id", user.id)
-        .eq("workspace_type", "personal")
-        .maybeSingle(),
-    ]);
+  const [profileResult, workspaceResult] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    supabase
+      .from("workspaces")
+      .select("*")
+      .eq("owner_user_id", user.id)
+      .eq("workspace_type", "personal")
+      .maybeSingle(),
+  ]);
+  let profile = profileResult.data;
+  let workspace = workspaceResult.data;
 
-  if (profileError || workspaceError || !profile || !workspace) return null;
+  if (profileResult.error || workspaceResult.error) throw profileResult.error ?? workspaceResult.error;
+  if (!profile || !workspace) {
+    const bootstrapped = await ensureUserBootstrap(user);
+    profile = bootstrapped.profile;
+    workspace = bootstrapped.workspace;
+  }
   return { supabase, user, profile, workspace } satisfies AuthContext;
 }

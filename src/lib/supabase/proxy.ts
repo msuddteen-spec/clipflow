@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import type { CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getPublicEnv, isSupabaseConfigured } from "@/lib/env";
@@ -12,12 +13,36 @@ function isPublicPath(pathname: string) {
   );
 }
 
+type SupabaseCookie = {
+  name: string;
+  value: string;
+  options: CookieOptions;
+};
+
+export function copyResponseCookies(
+  source: NextResponse,
+  target: NextResponse,
+  cookiesToCopy?: SupabaseCookie[],
+) {
+  if (cookiesToCopy) {
+    cookiesToCopy.forEach(({ name, value, options }) => target.cookies.set(name, value, options));
+  } else {
+    source.cookies.getAll().forEach((cookie) => target.cookies.set(cookie));
+  }
+  return target;
+}
+
+function redirectWithSessionCookies(source: NextResponse, url: URL, cookiesToCopy: SupabaseCookie[]) {
+  return copyResponseCookies(source, NextResponse.redirect(url), cookiesToCopy);
+}
+
 export async function updateSession(request: NextRequest) {
   if (!isSupabaseConfigured()) {
     return NextResponse.next({ request });
   }
 
-  let response = NextResponse.next({ request });
+  const response = NextResponse.next({ request });
+  const refreshedCookies = new Map<string, SupabaseCookie>();
   const publicEnv = getPublicEnv();
   const supabase = createServerClient<Database>(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
@@ -28,11 +53,12 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
+          cookiesToSet.forEach(({ name, value, options }) => {
+            request.cookies.set(name, value);
+            const cookie = { name, value, options } satisfies SupabaseCookie;
+            refreshedCookies.set(name, cookie);
+            response.cookies.set(name, value, options);
+          });
         },
       },
     },
@@ -50,14 +76,14 @@ export async function updateSession(request: NextRequest) {
     loginUrl.pathname = "/login";
     loginUrl.search = "";
     loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    return redirectWithSessionCookies(response, loginUrl, [...refreshedCookies.values()]);
   }
 
   if (user && pathname === "/login") {
     const homeUrl = request.nextUrl.clone();
     homeUrl.pathname = "/home";
     homeUrl.search = "";
-    return NextResponse.redirect(homeUrl);
+    return redirectWithSessionCookies(response, homeUrl, [...refreshedCookies.values()]);
   }
 
   if (user && !apiRoute && !isPublicPath(pathname)) {
@@ -71,14 +97,14 @@ export async function updateSession(request: NextRequest) {
       const onboardingUrl = request.nextUrl.clone();
       onboardingUrl.pathname = "/onboarding";
       onboardingUrl.search = "";
-      return NextResponse.redirect(onboardingUrl);
+      return redirectWithSessionCookies(response, onboardingUrl, [...refreshedCookies.values()]);
     }
 
     if (profile?.onboarding_completed === true && pathname === "/onboarding") {
       const homeUrl = request.nextUrl.clone();
       homeUrl.pathname = "/home";
       homeUrl.search = "";
-      return NextResponse.redirect(homeUrl);
+      return redirectWithSessionCookies(response, homeUrl, [...refreshedCookies.values()]);
     }
   }
 

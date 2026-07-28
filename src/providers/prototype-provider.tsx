@@ -11,6 +11,7 @@ import { mockUser } from "@/data/mock-user";
 import { mockWallet } from "@/data/mock-wallet";
 import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
+import { safeNextPath } from "@/lib/supabase/redirects";
 import { approveMockScene, assembleMockFinalVideo, createMockProject, generateMockStoryboard, startMockGeneration } from "@/lib/mock-services";
 import type { CreditWallet, GenerationJob, PostingKit, Product, Project, Scene, Storyboard, User } from "@/types/domain";
 
@@ -127,7 +128,10 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async () => {
     if (configured) {
       const supabase = createBrowserSupabase();
-      const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback` } });
+      const callbackUrl = new URL("/auth/callback", window.location.origin);
+      const nextPath = safeNextPath(new URLSearchParams(window.location.search).get("next"), "");
+      if (nextPath) callbackUrl.searchParams.set("next", nextPath);
+      const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: callbackUrl.toString() } });
       if (error) throw error;
       if (data.url && window.location.href !== data.url) window.location.assign(data.url);
       return true;
@@ -155,14 +159,14 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     if (configured) {
       try {
-        await createBrowserSupabase().auth.signOut();
-      } catch (error) {
-        setDataError(BACKEND_ERROR_MESSAGE);
-        throw error;
+        await createBrowserSupabase().auth.signOut({ scope: "local" });
+      } catch {
+        // Local cleanup and navigation must still work when the auth endpoint is unavailable.
+      } finally {
+        window.localStorage.removeItem("clipflow-create-draft");
+        setState(emptyBackendState());
+        setDataError(null);
       }
-      window.localStorage.removeItem("clipflow-create-draft");
-      setState(emptyBackendState());
-      setDataError(null);
       return;
     }
     setState((current) => ({ ...current, user: null }));
