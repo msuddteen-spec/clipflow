@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { calculateGenerationCost, MOCK_PRICING } from "@/lib/domain/cost";
+import { buildGenerationPlan } from "@/lib/domain/generation-policy";
+import { isUnlimitedGenerationEnabled } from "@/lib/feature-flags/server";
 import { getAuthContext } from "@/lib/supabase/context";
 import { mapJob, mapProject } from "@/lib/supabase/mappers";
 import { recordActivity } from "@/lib/supabase/activity";
@@ -26,26 +28,29 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (!projectResult.data) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   const scenesResult = await supabase.from("scenes").select("*").eq("project_id", projectId).eq("workspace_id", workspace.id).in("id", parsed.data.sceneIds);
   if (scenesResult.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
-  if ((scenesResult.data ?? []).length !== parsed.data.sceneIds.length || scenesResult.data?.some((scene) => scene.status !== "approved")) {
-    return NextResponse.json({ error: "VALIDATION_ERROR", message: "กรุณาอนุมัติ Scene ที่เลือกก่อนสร้าง" }, { status: 400 });
+  const unlimitedGeneration = isUnlimitedGenerationEnabled();
+  const plan = buildGenerationPlan(scenesResult.data ?? [], parsed.data.sceneIds, unlimitedGeneration);
+  if (!plan.ok) {
+    const message = plan.error === "NO_APPROVED_SCENES" ? "กรุณาอนุมัติอย่างน้อย 1 Scene ก่อนสร้าง" : plan.error === "DUPLICATE_SCENES" ? "มี Scene ซ้ำในคำขอ กรุณาลองใหม่อีกครั้ง" : "กรุณาอนุมัติ Scene ที่เลือกก่อนสร้าง";
+    return NextResponse.json({ error: "VALIDATION_ERROR", message }, { status: 400 });
   }
 
   const project = mapProject(projectResult.data);
   const cost = calculateGenerationCost(project, (scenesResult.data ?? []).map((scene) => ({ status: "approved" as const, generationMethod: scene.generation_method as "ai_video" | "still_motion" | "storyboard_only" })));
-  if (!cost.withinBudget) return NextResponse.json({ error: "BUDGET_EXCEEDED" }, { status: 400 });
+  if (plan.checkBudget && !cost.withinBudget) return NextResponse.json({ error: "BUDGET_EXCEEDED" }, { status: 400 });
 
   const existingJobsResult = await supabase.from("generation_jobs").select("*").eq("project_id", projectId).eq("workspace_id", workspace.id).like("idempotency_key", `${parsed.data.requestId}:%`);
   if (existingJobsResult.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
   const existingByScene = new Map((existingJobsResult.data ?? []).filter((job) => job.scene_id).map((job) => [job.scene_id as string, job]));
   const missingScenes = (scenesResult.data ?? []).filter((scene) => !existingByScene.has(scene.id));
   const paidScenes = missingScenes.filter((scene) => scene.generation_method !== "storyboard_only");
-  const needsFreeCredit = project.budgetType === "free" && paidScenes.some((scene) => scene.generation_method === "ai_video");
+  const needsFreeCredit = plan.useCredits && project.budgetType === "free" && paidScenes.some((scene) => scene.generation_method === "ai_video");
 
-  if (project.budgetType === "free" && paidScenes.filter((scene) => scene.generation_method === "ai_video").length > 1) {
+  if (plan.useCredits && project.budgetType === "free" && paidScenes.filter((scene) => scene.generation_method === "ai_video").length > 1) {
     return NextResponse.json({ error: "INSUFFICIENT_CREDIT", message: "โหมดฟรีใช้เครดิตทดลองได้ครั้งละ 1 Scene" }, { status: 400 });
   }
 
-  if (project.budgetType !== "free" && paidScenes.length) {
+  if (plan.useCredits && project.budgetType !== "free" && paidScenes.length) {
     const walletResult = await supabase.from("credit_wallets").select("balance_satang").eq("workspace_id", workspace.id).single();
     if (walletResult.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
     if (walletResult.data.balance_satang < cost.maximumCostSatang) return NextResponse.json({ error: "INSUFFICIENT_CREDIT" }, { status: 400 });
@@ -85,7 +90,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   const projectUpdate = await supabase.from("projects").update({ status: "generating" }).eq("id", projectId).eq("workspace_id", workspace.id);
   if (projectUpdate.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
   try {
-    await recordActivity({ workspaceId: workspace.id, userId: user.id, projectId, action: "generation_started", entityType: "project", entityId: projectId, metadata: { jobIds: (inserted.data ?? []).map((job) => job.id), sceneIds: missingScenes.map((scene) => scene.id), cost } });
+    await recordActivity({ workspaceId: workspace.id, userId: user.id, projectId, action: "generation_started", entityType: "project", entityId: projectId, metadata: { jobIds: (inserted.data ?? []).map((job) => job.id), sceneIds: missingScenes.map((scene) => scene.id), cost, unlimited_generation: unlimitedGeneration } });
   } catch {
     return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
   }

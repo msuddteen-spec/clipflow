@@ -31,6 +31,7 @@ type CreateProjectInput = Partial<Project> & {
 type PrototypeContextValue = {
   hydrated: boolean;
   dataError: string | null;
+  unlimitedGeneration: boolean;
   user: User | null;
   products: Product[];
   projects: Project[];
@@ -67,8 +68,8 @@ const BACKEND_ERROR_MESSAGE = "โหลดข้อมูลจาก Supabase 
 const makeId = (prefix: string) => `${prefix}-${crypto.randomUUID?.() ?? Date.now()}`;
 const configured = isSupabaseConfigured();
 
-const defaultState = () => ({ user: null as User | null, products: mockProducts, projects: mockProjects, storyboards: mockStoryboards, scenes: mockScenes, jobs: mockGenerationJobs, wallet: mockWallet, postingKit: mockPostingKit });
-const emptyBackendState = () => ({ user: null as User | null, products: [], projects: [], storyboards: [], scenes: [], jobs: [], wallet: { userId: "", balanceSatang: 0, freeSceneCredits: 0, updatedAt: new Date().toISOString() }, postingKit: { projectId: "", finalVideoUrl: "", cleanVideoUrl: "", covers: [], captions: [], hashtags: [], pinnedComments: [], replyTemplates: [], checklist: [] } as PostingKit });
+const defaultState = () => ({ user: null as User | null, unlimitedGeneration: true, products: mockProducts, projects: mockProjects, storyboards: mockStoryboards, scenes: mockScenes, jobs: mockGenerationJobs, wallet: mockWallet, postingKit: mockPostingKit });
+const emptyBackendState = () => ({ user: null as User | null, unlimitedGeneration: false, products: [], projects: [], storyboards: [], scenes: [], jobs: [], wallet: { userId: "", balanceSatang: 0, freeSceneCredits: 0, updatedAt: new Date().toISOString() }, postingKit: { projectId: "", finalVideoUrl: "", cleanVideoUrl: "", covers: [], captions: [], hashtags: [], pinnedComments: [], replyTemplates: [], checklist: [] } as PostingKit });
 const initialState = configured ? emptyBackendState() : defaultState();
 const PrototypeContext = createContext<PrototypeContextValue | null>(null);
 
@@ -86,7 +87,7 @@ export function PrototypeProvider({ children }: { children: React.ReactNode }) {
   const refreshBackendState = useCallback(async () => {
     try {
       const response = await fetch("/api/bootstrap", { cache: "no-store" });
-      const data = await readJson<Pick<ReturnType<typeof emptyBackendState>, "user" | "products" | "projects" | "storyboards" | "scenes" | "jobs" | "wallet">>(response);
+      const data = await readJson<Pick<ReturnType<typeof emptyBackendState>, "user" | "unlimitedGeneration" | "products" | "projects" | "storyboards" | "scenes" | "jobs" | "wallet">>(response);
       setState((current) => ({ ...current, ...data }));
       setDataError(null);
     } catch (error) {

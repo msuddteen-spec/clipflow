@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { buildGeneratedAssetPath } from "@/lib/storage-path";
+import { isUnlimitedGenerationEnabled } from "@/lib/feature-flags/server";
 import { getAuthContext } from "@/lib/supabase/context";
 import { mapJob } from "@/lib/supabase/mappers";
 import { recordActivity } from "@/lib/supabase/activity";
@@ -16,6 +17,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   const parsed = inputSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
   const { supabase, user, workspace } = context;
+  const unlimitedGeneration = isUnlimitedGenerationEnabled();
   const jobResult = await supabase.from("generation_jobs").select("*").eq("id", jobId).eq("workspace_id", workspace.id).maybeSingle();
   if (jobResult.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
   if (!jobResult.data) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
@@ -41,7 +43,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     }
     const requestPayload = jobResult.data.request_payload;
     const freeCreditKey = typeof requestPayload === "object" && requestPayload !== null && !Array.isArray(requestPayload) && typeof requestPayload.freeCreditKey === "string" ? requestPayload.freeCreditKey : null;
-    if (freeCreditKey) await supabase.rpc("consume_free_scene_credit", { p_idempotency_key: freeCreditKey });
+    if (!unlimitedGeneration && freeCreditKey) await supabase.rpc("consume_free_scene_credit", { p_idempotency_key: freeCreditKey });
   }
   if (terminal === "succeeded" && jobResult.data.job_type === "final_assembly") {
     const existingFinalAssets = await supabase.from("generated_assets").select("id").eq("generation_job_id", jobId).in("asset_type", ["final_video", "clean_video"]);
@@ -63,7 +65,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (terminal === "failed") {
     const requestPayload = jobResult.data.request_payload;
     const freeCreditKey = typeof requestPayload === "object" && requestPayload !== null && !Array.isArray(requestPayload) && typeof requestPayload.freeCreditKey === "string" ? requestPayload.freeCreditKey : null;
-    if (freeCreditKey) await supabase.rpc("release_free_scene_credit", { p_idempotency_key: freeCreditKey });
+    if (!unlimitedGeneration && freeCreditKey) await supabase.rpc("release_free_scene_credit", { p_idempotency_key: freeCreditKey });
   }
 
   const jobs = await supabase.from("generation_jobs").select("status").eq("project_id", jobResult.data.project_id).eq("workspace_id", workspace.id).eq("job_type", "video");

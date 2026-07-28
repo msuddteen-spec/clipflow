@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { MOCK_PRICING } from "@/lib/domain/cost";
+import { isUnlimitedGenerationEnabled } from "@/lib/feature-flags/server";
 import { getAuthContext } from "@/lib/supabase/context";
 import { mapJob, mapProject, mapScene } from "@/lib/supabase/mappers";
 import { recordActivity } from "@/lib/supabase/activity";
@@ -18,6 +19,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
 
   const { supabase, user, workspace } = context;
+  const unlimitedGeneration = isUnlimitedGenerationEnabled();
   const [projectResult, sceneResult] = await Promise.all([
     supabase.from("projects").select("*").eq("id", projectId).eq("workspace_id", workspace.id).maybeSingle(),
     supabase.from("scenes").select("*").eq("id", sceneId).eq("project_id", projectId).eq("workspace_id", workspace.id).maybeSingle(),
@@ -35,7 +37,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (existingJob.error) return NextResponse.json({ error: "DATABASE_ERROR" }, { status: 500 });
   if (existingJob.data) return NextResponse.json({ job: mapJob(existingJob.data), scene: mapScene(scene), project: mapProject(projectResult.data) });
 
-  const needsFreeCredit = projectResult.data.budget_type === "free" && scene.generation_method === "ai_video";
+  const needsFreeCredit = !unlimitedGeneration && projectResult.data.budget_type === "free" && scene.generation_method === "ai_video";
   const freeCreditKey = needsFreeCredit ? `${idempotencyKey}:free-credit` : null;
   if (freeCreditKey) {
     const reservation = await supabase.rpc("reserve_free_scene_credit", { p_workspace_id: workspace.id, p_project_id: projectId, p_idempotency_key: freeCreditKey });

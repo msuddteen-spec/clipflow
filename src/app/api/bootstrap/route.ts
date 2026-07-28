@@ -4,6 +4,7 @@ import { BootstrapStageError, ensureUserBootstrap } from "@/lib/supabase/bootstr
 import { getAuthContext } from "@/lib/supabase/context";
 import { mapJob, mapProduct, mapProject, mapScene, mapStoryboard, mapWallet, mapProfileToUser } from "@/lib/supabase/mappers";
 import { createClient } from "@/lib/supabase/server";
+import { isUnlimitedGenerationEnabled } from "@/lib/feature-flags/server";
 import type { ProductAssetRow } from "@/types/database";
 
 export async function GET() {
@@ -53,6 +54,7 @@ export async function GET() {
 
   return NextResponse.json({
     user: mapProfileToUser(profileResult.data),
+    unlimitedGeneration: isUnlimitedGenerationEnabled(),
     workspace: { id: workspace.id, name: workspace.name },
     products,
     projects: (projectsResult.data ?? []).map(mapProject),
