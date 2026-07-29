@@ -54,7 +54,7 @@ describe("OAuth callback cookie persistence", () => {
 
     const result = await GET(new NextRequest("https://clipflow-9m.vercel.app/auth/callback?code=oauth-code&next=https%3A%2F%2Fevil.example"));
 
-    expect(result.headers.get("location")).toBe("https://clipflow-9m.vercel.app/home");
+    expect(result.headers.get("location")).toBe("https://clipflow-9m.vercel.app/siam/project-blendie/scenes");
   });
 
   it("preserves refreshed cookies when proxy returns a redirect", () => {

@@ -1,6 +1,6 @@
 const REDIRECT_BASE = "https://clipflow.local";
 
-export function safeNextPath(value: string | null | undefined, fallback = "/home") {
+export function safeNextPath(value: string | null | undefined, fallback = "/siam/project-blendie/scenes") {
   if (!value) return fallback;
   try {
     const url = new URL(value, REDIRECT_BASE);

@@ -81,7 +81,7 @@ export async function updateSession(request: NextRequest) {
 
   if (user && pathname === "/login") {
     const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = "/home";
+    homeUrl.pathname = "/siam/project-blendie/scenes";
     homeUrl.search = "";
     return redirectWithSessionCookies(response, homeUrl, [...refreshedCookies.values()]);
   }
@@ -102,7 +102,7 @@ export async function updateSession(request: NextRequest) {
 
     if (profile?.onboarding_completed === true && pathname === "/onboarding") {
       const homeUrl = request.nextUrl.clone();
-      homeUrl.pathname = "/home";
+    homeUrl.pathname = "/siam/project-blendie/scenes";
       homeUrl.search = "";
       return redirectWithSessionCookies(response, homeUrl, [...refreshedCookies.values()]);
     }
