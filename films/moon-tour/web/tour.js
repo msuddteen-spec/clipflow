@@ -37,6 +37,8 @@ function quat(t) {
   return qLook(to.addScaledVector(rt, .085 * k).addScaledVector(u2, -.055 * (1 - sm(61.5, 65, t)) - .03 * k), up);
 }
 const EXPO = track([[0, 1.1], [13, 1.05], [18, .85], [24, .92], [28, 1.35], [31.5, 2.0], [33, 2.2], [43, 1.5], [46.5, 1.6], [50, 1.1], [54, .86], [58, .72], [62, .72], [66, .8], [70, 1.1]]);
+// Earth above the lunar horizon through a long lens; dy lifts (+) or lowers the view in units of the view height
+export const longLens = (f, dy) => t => ({ p: pos(t), q: aim(t, EARTH, orb(t).normalize(), dy * 2 * Math.tan(f * rad / 2)), fov: f });
 export const camera = t => ({ p: pos(t), q: quat(t), fov: fov(t) });
 
 // ---------- surface ----------
@@ -123,9 +125,9 @@ export async function createFilm(canvas, { base = '../../the-last-moon/web/', da
 
   const rayC = new THREE.Vector2(), rc = new THREE.Vector2(.5, .5), fr = new THREE.Frustum(), pm = new THREE.Matrix4(), S = {};
   function body(scene, near, far) { cam.near = near; cam.far = far; cam.updateProjectionMatrix(); r.render(scene, cam); }
-  function frame(t, w = W, h = H) {
+  function frame(t, w = W, h = H, o = {}) {   // o.look(t) -> {p,q,fov}: a still from another lens; o.clean: no type
     if (canvas.width !== w || canvas.height !== h) r.setSize(w, h, false); post.size(w, h); t = Math.min(t, TOTAL - 1e-6);
-    const c = camera(t); cam.position.copy(c.p); cam.quaternion.copy(c.q); cam.fov = c.fov; cam.updateMatrixWorld(true);
+    const c = (o.look || camera)(t); cam.position.copy(c.p); cam.quaternion.copy(c.q); cam.fov = c.fov; cam.updateMatrixWorld(true);
     const rm = c.p.length(), de = c.p.distanceTo(EARTH), ev = V(D_EARTH, 0, 0).sub(c.p).normalize();
     const dark = win(33.4, 36.4, 41.6, 43.2, t), up = c.p.clone().normalize(), dip = Math.acos(clamp(1 / rm)), el = Math.asin(clamp(SUN.dot(up), -1, 1)) + dip, eS = Math.acos(clamp(SUN.dot(ev), -1, 1)) - Math.asin(clamp(RE * 1.004 / de)), vis = ss(-.0045, .0045, el) * ss(-.0045, .0045, eS);
     // exposure opens toward the terminator, closes when the sun clears the limb
@@ -152,8 +154,9 @@ export async function createFilm(canvas, { base = '../../the-last-moon/web/', da
       const tx = clamp(x, -250, 250), top = Math.min(y + p.h, 760); p.l[0].material.uniforms.box.value.set(x, (y + 17 + top) / 2, 1.6, Math.max(1, (top - y - 17) / 2)); p.l[0].material.uniforms.k.value = k; p.l[1].material.uniforms.box.value.set(x, y, 30, 30); p.l[1].material.uniforms.k.value = k;
       p.c[0].L.x = p.c[1].L.x = tx; p.c[0].L.y = top + 92; p.c[1].L.y = top + 34;
     }
+    if (o.clean) return S;
     r.setRenderTarget(null); cap.update(t, { x: 0, y: 0 }); r.render(cap.scene, cap.cam);
     Object.assign(S, { t, rm, de, sp2, vis, g, sun: [sp.x, sp.y], pins: pins.map(p => p.xy), orb: ORB(t) }); return S;
   }
-  return { frame, S, r, camera, pins, TOTAL };
+  return { frame, S, r, camera, longLens, pins, TOTAL };
 }
