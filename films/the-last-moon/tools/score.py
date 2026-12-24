@@ -182,6 +182,16 @@ rv = whoosh(1.9, 1.85, 200, 6000, (0, 0)); put(rv, 88.2, .30, 0, .4, 'f'); put(i
 put(whoosh(4., 1.8, 300, 3000, (-.6, .6)), 92.0, .09, 0, .6, 'f')
 for i in range(6): put(bell(n('D6'), 5, .4), 109.2 + i * .62, .05 * .52 ** i, (-1) ** i * .6, .9, 'f')            # soft closing echo
 
+# audible from the first second (mid register, so phones carry it), and an accent where gold turns into the silver Moon
+keep = rng.bit_generator.state
+put(sub(3., 62, 36, .5), .02, .08, 0, .25, 'f'); put(whoosh(3.2, .9, 180, 1500, (-.6, .5)), .0, .12, 0, .6, 'f')
+for at, s, d, a, g in ((.05, 'D4', 4.2, .22, .046), (.05, 'A4', 4.2, .30, .044), (.40, 'E5', 3.6, .40, .026)): put(glass(n(s), d, a=a), at, g, -.3 if s == 'A4' else .3, .7, 'f')
+put(bell(n('A5'), 4, .5), .12, .045, .2, .8, 'f')
+put(sub(2.2, 70, 38, .4), 78.62, .26, 0, .25, 'f')
+for i, s in enumerate(('A5', 'E6', 'A6')): put(bell(n(s), 4, .6), 78.63 + i * .055, .20 - .045 * i, (-.4, 0, .4)[i], .7, 'f')
+put(shatter(2., 90, 3000, 9500), 78.62, .10, 0, .7, 'f')
+rng.bit_generator.state = keep
+
 # ---------- space: 4.8 s hall, decorrelated, darker as it decays ----------
 Lr = int(5.5 * SR); tr = np.arange(Lr) / SR; ir = np.zeros((Lr, 2))
 for ch in range(2):
