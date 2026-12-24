@@ -25,7 +25,8 @@ export function orbit(T, D) {
   for (let i = 0; i < lines; i++) { const ph = r() * 6.283, sgn = i & 1 ? 1 : -1, x0 = .10 + .34 * r(), r0 = 2.35; for (let j = 0; j < beads; j++) { P.push(x0 * sgn, r0 * Math.cos(ph), r0 * Math.sin(ph)); a.push(j / beads, r(), i, 0); } }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('a', new THREE.Float32BufferAttribute(a, 4));
   const fm = mat(`in vec4 a;out vec4 c;uniform float time,k,pw,px;void main(){float s=fract(a.x+time*.085)*1.32;vec3 q=vec3(position.x*exp(2.*s),position.yz*exp(-s));float rr=length(q);vec4 v=modelViewMatrix*vec4(q,1.);gl_Position=projectionMatrix*v;
-     float acc=length(vec3(2.*q.x,-q.yz));float e=smoothstep(1.04,1.22,rr)*smoothstep(3.6,2.1,rr);gl_PointSize=clamp((10.+20.*acc*.3)/-v.z*6.*px,1.5*px,22.*px);float ax=abs(q.x)/rr;c=vec4(mix(vec3(.24,.46,1.),vec3(1.,.74,.36),smoothstep(.35,.9,ax))*(.25+acc*.32)*k*pw*e,1.);}`,
+     float lo=mix(1.,.04+.96*smoothstep(-.60,-.44,gl_Position.y/gl_Position.w),smoothstep(23.2,23.8,time)*(1.-smoothstep(26.2,26.8,time))); // keep the caption area clear
+     float acc=length(vec3(2.*q.x,-q.yz));float e=smoothstep(1.04,1.22,rr)*smoothstep(3.6,2.1,rr);gl_PointSize=clamp((10.+20.*acc*.3)/-v.z*6.*px,1.5*px,22.*px);float ax=abs(q.x)/rr;c=vec4(mix(vec3(.24,.46,1.),vec3(1.,.74,.36),smoothstep(.35,.9,ax))*(.25+acc*.32)*k*pw*e*lo,1.);}`,
     `in vec4 c;void main(){vec2 p=gl_PointCoord*2.-1.;O=vec4(c.rgb*exp(-dot(p,p)*5.),0.);}`, U({ time: 0, k: 0, pw: 1, px: 1 }), ADD);
   const fp = new THREE.Points(fg, fm); fp.frustumCulled = false; F.add(fp);
   // equilibrium-tide shell: P2(cos) deformation, exaggerated
