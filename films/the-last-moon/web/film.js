@@ -25,7 +25,7 @@ export async function createFilm(canvas, { base = './', samples = 4, onProgress 
   const C = (text, y, a, b, o = {}) => cap.add({ text, y, t: [a, b], size: 60, weight: 300, ...o });
   const cue = D.cues || {}; const q = (k, d) => cue[k] || d;
   let [a, b] = q('s1', [3.3, 7.5]); C('ในคืนที่โลกกำลังจะปิดฉาก', -500, a, b, { size: 64 }); C('อีกหนึ่งปี…', -604, a + .9, b, { size: 64, pal: GOLD });
-  [a, b] = q('s2', [12.6, 18.4]); C('24 DECEMBER 2026', -512, 11.4, 18.5, { size: 74, weight: 200, track: .14, pal: GOLD }); C('พระจันทร์เต็มดวงครั้งสุดท้ายแห่งปี', -628, a, 18.6, { size: 56 }); C('SUPERMOON  ·  ใกล้โลกที่สุดในรอบเกือบ 9 ปี', -722, q('s2b', [15, 18.6])[0], 18.7, { size: 36, pal: DIM });
+  [a, b] = q('s2', [12.6, 18.4]); C('24 DECEMBER 2026', -512, 11.4, 18.5, { size: 74, weight: 200, track: .14, pal: GOLD }); C('พระจันทร์เต็มดวงครั้งสุดท้ายแห่งปี', -628, a, 18.6, { size: 56 }); C('SUPERMOON  ·  ใกล้โลกที่สุดในรอบเกือบ 9 ปี', -722, q('s2b', [15, 18.6])[0], 18.7, { size: 42, weight: 400 });
   // scene 3: live counter from the ephemeris
   C('ระยะห่าง โลก – ดวงจันทร์', 768, 21.9, 28.0, { size: 38, pal: DIM, drift: 0, grow: 0 });
   const km = C('406,435', 664, 22.0, 28.1, { size: 164, weight: 200, fixed: false, drift: 0, grow: 0, res: 1.1, rev: .9, max: 1000 }), kmu = C('กิโลเมตร', 560, 22.2, 28.0, { size: 36, pal: DIM, drift: 0, grow: 0 }), dt = C('11 DEC 2026', 492, 22.3, 28.0, { size: 46, weight: 300, track: .08, pal: GOLD, drift: 0, grow: 0, res: 1.1 });
@@ -39,8 +39,8 @@ export async function createFilm(canvas, { base = './', samples = 4, onProgress 
   const mo = C('ดวงจันทร์ · ราศีกรกฎ 2°14′', 560, 54.6, 60.4, { size: 40, drift: 0, grow: 0 }), su = C('ดวงอาทิตย์ · ราศีมังกร 2°14′', -520, 54.9, 60.4, { size: 40, pal: GOLD, drift: 0, grow: 0 });
   const el = C('90°', 0, 52.4, 60.2, { x: 190, max: 380, size: 84, weight: 200, drift: 0, grow: 0, res: 1.1 });
   [a, b] = q('s5', [55.2, 60.8]); C('ความรู้สึกภายใน กับความสำเร็จภายนอก', -640, a, b, { size: 54 }); C('การตีความตามความเชื่อทางโหราศาสตร์ ไม่ใช่ข้อสรุปทางวิทยาศาสตร์', -730, 54.2, 60.9, { size: 32, pal: DIM });
-  [a, b] = q('s6b', [73.4, 77.0]); C('บางสิ่งไม่จำเป็นต้องพาไปด้วย', -610, a, b, { size: 60, pal: GOLD }); C('ในปีถัดไป', -710, a + 1.3, b, { size: 60, pal: GOLD });
-  [a, b] = q('s7a', [84.9, 87.9]); C('จักรวาลไม่ได้หยุดรอเรา', -520, a, b, { size: 64 }); [a, b] = q('s7b', [88.2, 91.9]); C('แต่เราเลือกได้', -500, a, b, { size: 64, pal: GOLD }); C('ว่าจะเริ่มต้นใหม่อย่างไร', -604, a + .8, b, { size: 64, pal: GOLD });
+  [a, b] = q('s6b', [73.4, 77.0]); C('บางสิ่งไม่จำเป็นต้องพาไปด้วย', -610, a, b, { size: 60, pal: GOLD }); C('ในปีถัดไป', -710, a + 1.5, b, { size: 60, pal: GOLD });
+  [a, b] = q('s7a', [84.15, 87.9]); C('จักรวาลไม่ได้หยุดรอเรา', -520, a, b, { size: 64 }); [a, b] = q('s7b', [88.2, 93.2]); C('แต่เราเลือกได้', -500, a, b, { size: 64, pal: GOLD }); C('ว่าจะเริ่มต้นใหม่อย่างไร', -604, a + 1.9, b, { size: 64, pal: GOLD });
   [a, b] = q('s8', [95.8, 101.0]); C('ขอให้แสงสุดท้ายของปี', -470, a, b, { size: 64 }); C('นำทางสู่การเริ่มต้นครั้งใหม่', -574, a + 1.6, b, { size: 64, pal: GOLD });
   // end credits: exact wording
   for (const [i, s] of ['ดำเนินการสร้าง 9M', 'เรียบเรียง Chatgpt', 'ผลิต Claude'].entries()) C(s, 190 - i * 190, 103.6 + i * 1.7, 111.6, { size: 68, weight: 200, track: 0, pal: i % 2 ? SILVER : GOLD, rev: 1.9, exit: 1.4, drift: 6, grow: .8, glow: .5 });

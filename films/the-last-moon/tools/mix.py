@@ -26,13 +26,13 @@ def ramp(m, pre, post): # 1 while the voice speaks, easing in before it and out 
     for i in range(1, len(o)): o[i] = max(e[i], o[i - 1] - .01 / post)
     for i in range(len(o) - 2, -1, -1): o[i] = max(o[i], o[i + 1] - .01 / pre)
     o = o * o * (3 - 2 * o); return np.interp(np.arange(N), np.arange(len(o)) * h, o)
-env = ramp(on, .7, 1.5); out = {}
+env, envf = ramp(on, .55, 1.4), ramp(on, .26, .7); out = {}
 V = rms(v, loudv)
 def level(b, tgt):  # local 1.2 s level of the bed, so that the duck lands on the same distance everywhere
     p = gaussian_filter1d((b ** 2).mean(1)[::480].astype(float), 60); return np.interp(np.arange(N), np.arange(len(p)) * 480, 10 * np.log10(p + 1e-9)) 
-def duck(b, under): l = level(b, 0); need = np.minimum(0, (V - under) - l); return b * (10 ** (need * env / 20))[:, None]
-mu *= 10 ** ((-19.5 + 0) / 20) / np.sqrt((mu ** 2).mean()); fx *= .55
-M, F = duck(mu, 18.5), duck(fx, 18.)
+def duck(b, under, env): l = level(b, 0); need = np.minimum(0, (V - under) - l); return b * (10 ** (need * env / 20))[:, None]
+mu *= 10 ** ((-23.0) / 20) / np.sqrt((mu ** 2).mean()); fx *= .55
+M, F = duck(mu, 18.5, env), duck(fx, 18., envf)
 mix = vs * 1.0 + M + F
 for _ in range(3): pass
 sf.write(f'{od}/pre.wav', mix.astype(np.float32), SR, subtype='FLOAT'); g = -14 - loud(f'{od}/pre.wav')[0]

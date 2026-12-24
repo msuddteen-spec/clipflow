@@ -22,17 +22,34 @@ def put(x, at, g=1., pan=0., wet=.3, bus='m'):
 def curve(pts, L): t = np.arange(L) / SR; return np.interp(t, [p[0] for p in pts], [p[1] for p in pts])
 
 # ---------- instruments ----------
-def strings(m, d, bright=.5, a=1.6, r=2.2, voices=7):
-    """bowed ensemble: detuned additive saws, each with its own vibrato and stereo seat"""
-    t = tv(d); out = np.zeros((len(t), 2)); f0 = f(m)
+def body(x):
+    """violin-family body: the air and wood resonances every bowed note is heard through"""
+    y = x * .35
+    for c, q, g in ((270, 5, .9), (460, 6, 1.), (700, 5, .55), (1150, 4, .6), (2600, 2.2, 1.1), (4200, 2.5, .45)): y = y + g * bp(x, c * (1 - .5 / q), c * (1 + .5 / q), 1)
+    return y
+def strings(m, d, bright=.5, a=1.6, r=2.2, voices=9, trem=0):
+    """bowed section: each player has drifting pitch, delayed vibrato, bow-pressure noise and their own seat"""
+    t = tv(d); out = np.zeros((len(t), 2)); f0 = f(m); L = len(t); kn = max(4, int(d * 5)); cy = np.arange(4096) / 4096 * 2 * np.pi; tab = sum(np.sin(k * cy + .3 * k * k) / k ** (1.35 - .55 * bright) for k in range(1, 34) if f0 * k < 10500)
     for v in range(voices):
-        det = 2 ** (rng.normal(0, 5.5) / 1200); vib = 1 + .0028 * np.sin(2 * np.pi * rng.uniform(4.6, 5.8) * t + rng.uniform(0, 6)) * np.clip(t / 1.4, 0, 1)
-        ph = 2 * np.pi * np.cumsum(f0 * det * vib) / SR + rng.uniform(0, 6); s = 0
-        for k in range(1, 15):
-            if f0 * k > 9000: break
-            s = s + np.sin(k * ph) / k * np.exp(-k * (1 - bright) * .34)
-        p = (v / (voices - 1) * 2 - 1) * .8; th = (p + 1) * np.pi / 4; out += np.stack([s * np.cos(th), s * np.sin(th)], 1)
-    return out / voices * env(t, a, d, r)[:, None]
+        drift = np.interp(t, np.linspace(0, d, kn), rng.normal(0, 4.5, kn)) + rng.normal(0, 7); vd = np.clip((t - .25) / .9, 0, 1) * rng.uniform(9, 17); vr = rng.uniform(5.0, 6.3)
+        cents = drift + vd * np.sin(2 * np.pi * vr * t + rng.uniform(0, 6)) - 28 * np.exp(-t / .05); ph = 2 * np.pi * np.cumsum(f0 * 2 ** (cents / 1200)) / SR + rng.uniform(0, 6)
+        press = 1 + .16 * np.interp(t, np.linspace(0, d, kn * 2), rng.normal(0, 1, kn * 2)); s = np.interp(ph % (2 * np.pi), cy, tab, period=2 * np.pi)
+        nz = rng.normal(0, 1, L); s = s * press + bp(nz, max(300, f0 * 1.5), min(9000, f0 * 14)) * (.22 + .5 * np.exp(-t / .06)) * (.6 + .4 * np.abs(np.sin(ph / 2)))
+        if trem: s *= .45 + .55 * np.abs(np.sin(np.pi * trem * t + rng.uniform(0, 3)))
+        p = (v / (voices - 1) * 2 - 1) * .85; th = (p + 1) * np.pi / 4; dl = rng.integers(0, int(.022 * SR)); s = np.concatenate([np.zeros(dl), s])[:L]; out += np.stack([s * np.cos(th), s * np.sin(th)], 1)
+    return body(out) / voices * 1.05 * env(t, a, d, r)[:, None]
+def brass(m, d, a=.9, r=1.):
+    """horn section: the spectrum opens as the player pushes"""
+    t = tv(d); out = np.zeros((len(t), 2)); f0 = f(m); e = env(t, a, d, r)
+    for v in range(4):
+        ph = 2 * np.pi * np.cumsum(f0 * 2 ** ((rng.normal(0, 5) + 5 * np.sin(2 * np.pi * 4.6 * t + v) - 35 * np.exp(-t / .04)) / 1200)) / SR; s = 0
+        for k in range(1, 16):
+            if f0 * k > 6000: break
+            s = s + np.sin(k * ph) * np.exp(-((k - 1) * f0 / (420 + 1500 * e ** 1.4))) 
+        th = ((v / 3 * 2 - 1) * .5 + 1) * np.pi / 4; out += np.stack([s * np.cos(th), s * np.sin(th)], 1)
+    return out / 4 * e[:, None]
+def timp(m, vel=.8):
+    t = tv(3.); f0 = f(m); return (sum(a * np.sin(2 * np.pi * f0 * q * (1 + .012 * np.exp(-t / .05)) * t) * np.exp(-t / k) for q, a, k in ((1, 1, .9), (1.5, .6, .6), (1.98, .4, .45), (2.44, .25, .3))) + lp(rng.normal(0, 1, len(t)) * np.exp(-t / .02), 1300) * .9) * np.clip(t / .002, 0, 1) * vel
 def choir(m, d, a=2.5, r=3):
     t = tv(d); out = np.zeros((len(t), 2)); f0 = f(m)
     for v in range(6):
@@ -89,7 +106,11 @@ def shatter(d=2.6, cnt=170, lo=1700, hi=8200):
     t = tv(d); out += (hp(rng.normal(0, 1, L), 3000) * np.exp(-t / .05) * .7)[:, None]
     return out * .22
 def heart(at, g=1.):
-    for dt, a, q in ((0, 1, 62), (.26, .72, 50)): t = tv(.34); put(np.sin(2 * np.pi * np.cumsum(q * (1 + .7 * np.exp(-t / .03))) / SR) * np.exp(-t / .085) * np.clip(t / .004, 0, 1) + lp(rng.normal(0, 1, len(t)) * np.exp(-t / .01), 300) * .4, at + dt, .60 * g * a, 0, .10, 'f')
+    """two valve closures heard through the chest: rounded onsets, muffled, mostly body noise around a low tone"""
+    for dt, a, q, ln in ((0, 1, 48, .07), (.31, .7, 64, .045)):
+        t = tv(.35); nz = lp(rng.normal(0, 1, len(t)), 260, 2); e = (t / .018) * np.exp(1 - t / .018)
+        x = sum(c * np.sin(2 * np.pi * q * m * t + m) for m, c in ((1, 1), (1.63, .7), (2.4, .5), (3.3, .35), (4.6, .2))) * e * np.exp(-t / ln / 2) * .3 + nz / nz.std() * e * np.exp(-t / ln) * 1.4
+        put(lp(x, 260, 2), at + dt, .42 * g * a, 0, .06, 'f')
 
 # ---------- deep space ambience and the low-frequency floor ----------
 t = np.arange(N) / SR; amb = np.zeros((N, 2))
@@ -113,6 +134,13 @@ for at, d, s, g in ((10, 9, 'D4 A4', .13), (30, 5, 'F4 C5', .07), (74, 4.5, 'E4 
 # orchestral build-ups: repeated strings climbing into the reveal and into 2027
 for i in range(16): u = i / 15; put(strings(n('D3') + [0, 7, 12, 14][i % 4], .42, .35 + .5 * u, .03, .2, 5), 6.0 + i * .25, .05 + .22 * u ** 2, 0, .4)
 for i in range(32): u = i / 31; put(strings(n('A2') + [0, 5, 7, 12, 14, 12, 7, 5][i % 8] + (2 if i > 23 else 0), .34, .30 + .5 * u, .02, .16, 5), 82.0 + i * .25, (.03 + .15 * u ** 1.6) * (1 if i < 16 or i > 22 else .4), 0, .4)
+
+# horns and timpani: the weight under both reveals
+for at, d, ns, g in ((7.6, 2.5, 'D3 A3', .16), (10, 4.5, 'D3 A3 D4', .24), (15, 4, 'Bb2 F3', .13), (30.2, 4, 'Bb2 F3', .11), (74, 4, 'C3 G3', .13), (87.9, 2.3, 'A2 E3 A3', .16), (90.02, 4.6, 'D3 A3 D4 Fs4', .26), (94, 4, 'G2 D3', .10)):
+    for x in ns.split(): put(brass(n(x), d + .8, a=.10 if at in (10, 90.02) else d * .55), at, g, 0, .5)
+for at, d, g in ((8.0, 2., .20), (88.0, 2., .24)):
+    for i in range(int(d * 14)): put(timp(n('D2'), .5), at + i / 14 + rng.normal(0, .004), g * (.12 + .88 * (i / (d * 14)) ** 2), -.2, .4)
+for at, x, g in ((10, 'D2', .5), (15, 'Bb1', .26), (74, 'C2', .28), (90.05, 'D2', .55), (94, 'G1', .22)): put(timp(n(x)), at, g, -.15, .5)
 
 # ---------- emotional piano ----------
 P = [(12.5, 'A4', .42), (13.5, 'F4', .36), (14.5, 'E4', .34), (15, 'D4', .42), (16.5, 'F4', .34), (17.5, 'A4', .38), (18.5, 'C5', .4),
