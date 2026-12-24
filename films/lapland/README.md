@@ -12,7 +12,7 @@ The pictures come from a small CPU ray tracer written for this film (`src/`): th
 | camera, actors and light for every frame | `python tools/shots.py data` (stills: `python tools/shots.py data out.bin 25.2 38.5`) |
 | captions (Kanit) | `node tools/caps.js caps.bin` |
 | frames | `film data data/frames.bin 0 1440 1080 1920 8 caps.bin` writes raw rgb24 to stdout |
-| sound | `python tools/score.py outdir` |
+| sound | `python tools/score.py outdir`, then `python tools/ride.py mix.wav out.wav` (quiet suite up, finale down) |
 | cover | `node tools/cover.js plate.png cover.png` |
 
 Build: `g++ -O3 -march=native -ffast-math -fno-finite-math-only -fopenmp -std=c++17 src/film.cpp -lembree4 -ltbb -lOpenImageDenoise -o film` (and `src/bake.cpp` without OpenImageDenoise). `data/` is generated and not committed. Kanit comes from `../the-last-moon/web/fonts`, the instruments from `../the-last-moon` and `../bethlehem`.
