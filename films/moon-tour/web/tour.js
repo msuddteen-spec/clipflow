@@ -140,7 +140,7 @@ export async function createFilm(canvas, { base = '../../the-last-moon/web/', da
     if (far) { M(); r.clearDepth(); E(); } else { E(); r.clearDepth(); M(); }
     // sun on screen
     const sp = SUN.clone().multiplyScalar(1000).add(c.p).project(cam), ahead = SUN.dot(V(0, 0, -1).applyQuaternion(c.q)) > 0; rayC.set(sp.x * .5 + .5, sp.y * .5 + .5);
-    const g = ahead ? vis * (1 - ss(1.2, 2.2, Math.max(Math.abs(sp.x), Math.abs(sp.y)))) : 0; glare.material.uniforms.k.value = g * (1 + 1.4 * Math.exp(-Math.max(0, el) * 40)); glare.visible = g > 0;
+    const g = ahead && t < 61 ? vis * (1 - ss(1.2, 2.2, Math.max(Math.abs(sp.x), Math.abs(sp.y)))) : 0; glare.material.uniforms.k.value = g * (1 + 1.4 * Math.exp(-Math.max(0, el) * 40)); glare.visible = g > 0;
     const v = t => pos(t + .02).sub(pos(t - .02)).length() / .04, sp2 = v(t), rush = clamp(win(4.6, 7, 11, 13.6, t) + win(62.2, 64.6, 66.4, 68.2, t)); dm.uniforms.k.value = rush * .55; dust.visible = rush > 0; let tr = 0; tr = (t < 30 ? logi(t, 3.0, 13.6, 3.1) : logi(t, 61.2, TOTAL, 3)) * 9; dm.uniforms.trav.value = tr % 1; dm.uniforms.len.value = clamp(sp2 * .02, .02, 1.6);
     body(front, .05, 100);
     rc.set(.5, .5); const f = { rayK: g * .13, rayC, rayCol: V(1, .92, .8), rad: .055 * rush * clamp(sp2 / 60), rc, bloom: lerp(.055, .09, vis * g), ca: .008 + .03 * rush, vig: .42, grain: .034, seed: Math.floor(t * 24) % 997 + .37, expo: 1 + .4 * g * win(41, 42, 42.4, 44, t), sati: 1.04, fade: 1 };

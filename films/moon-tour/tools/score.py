@@ -44,17 +44,18 @@ for m, at, d in [('A4', 20.0, 2.2), ('Fs4', 22.0, 2.8), ('E4', 24.6, 1.4), ('D5'
 for m in ('G2', 'D3', 'B3'): put(brass(n(m), 4.2, 1.8, 1.2), 29.4, .13, -.2, .4)
 # ---- 33.4-41.6 behind the Moon: almost nothing ----
 put(sub(4., 70, 26, 1.1, 1.4), 33.3, .42, 0, .3)
-for m, at, p in [('Fs5', 34.8, -.5), ('E5', 36.6, .5), ('B5', 38.4, -.2), ('Cs6', 39.8, .3)]: put(glass(n(m), 3.4, .9), at, .035, p, .9)
+for m, at, p in [('Fs5', 34.4, -.5), ('E5', 36.4, .5), ('B4', 38.2, -.2), ('Cs5', 39.8, .3)]: put(strings(n(m), 3.2, .25, 1.1, 1.6, 9), at, .11, p * .4, .9)
+put(strings(n('B1'), 6.5, .3, 2., 2., 9), 34.0, .16, 0, .5); put(strings(n('Fs2'), 5.5, .3, 2., 1.6, 9), 35.2, .13, 0, .5); put(piano(n('Fs4'), .4, 5.), 35.4, .22, -.2, .8); put(piano(n('B4'), .36, 5.), 37.4, .20, .2, .8); put(piano(n('A4'), .36, 5.), 39.2, .20, 0, .8)
 put(choir(n('B2'), 6, 3, 1.), 36.0, .09, -.2, .7); put(choir(n('Fs3'), 5, 3, .8), 37.0, .09, .2, .7)
-put(riser(3.6, 38), 38.0, .30, 0, .35); chord(39.2, 2.4, 'A1 E3 A3 Cs4 E4', .26, .8, 1.9, .2, 13)
+put(riser(3.6, 38), 38.5, .30, 0, .35); chord(39.7, 2.4, 'A1 E3 A3 Cs4 E4', .26, .8, 1.9, .2, 13)
 # ---- 41.6-54.4 sunrise, far side ----
-put(impact(1.), 41.6, .42, 0, .4); put(timp(n('D2')), 41.6, .5, 0, .3); put(timp(n('A1'), .7), 44.8, .32, .1, .3); put(timp(n('D2'), .7), 48.0, .34, 0, .3); put(timp(n('E2'), .7), 51.2, .32, 0, .3)
+put(impact(1.), 42.35, .42, 0, .4); put(timp(n('D2')), 42.35, .5, 0, .3); put(timp(n('A1'), .7), 45.35, .32, .1, .3); put(timp(n('D2'), .7), 48.35, .34, 0, .3); put(timp(n('E2'), .7), 51.35, .32, 0, .3)
 for i, (c, br, ar) in enumerate([('D2 A2 D3 Fs3 A3 D4 Fs4', 'D3 A3 Fs4', 'D4 Fs4 A4 D5 E5'), ('B1 Fs2 B2 D3 Fs3 A3 D4', 'B2 Fs3 D4', 'D4 Fs4 A4 B4 D5'), ('G1 D3 G3 B3 D4 Fs4', 'G2 D3 B3', 'D4 G4 B4 D5 Fs5'), ('A1 E3 A3 Cs4 E4', 'A2 E3 Cs4', 'Cs4 E4 A4 B4 E5')]):
-    at = 41.6 + i * 3.2; chord(at, 3.2, c, .46 - .04 * i, .8, .15 if i == 0 else .5, 1.3)
+    at = 42.35 + i * 3.0; chord(at, 3.0, c, .46 - .04 * i, .8, .15 if i == 0 else .5, 1.3)
     for m in br.split(): put(brass(n(m), 3.4, .25 if i == 0 else .6, .9), at, .17 - .012 * i, .15, .4)
-    arp(at, 3.2, ar, .2, .10, .10); [kick(at + k * .8, .26) for k in range(4)]
+    arp(at, 3.0, ar, .1875, .10, .10); [kick(at + k * .75, .26) for k in range(4)]
     put(choir(n(br.split()[2]) , 3.8, .4, 1.2), at, .10, 0, .6)
-for m, at, d in [('A4', 42.0, 2.4), ('B4', 44.4, .6), ('Fs4', 44.9, 2.6), ('G4', 47.6, .5), ('D5', 48.1, 2.8), ('Cs5', 51.2, 1.6), ('E5', 52.8, 1.9)]: put(strings(n(m), d + .7, .85, .3, .8, 8), at, .17, -.15, .5)
+for m, at, d in [('A4', 42.7, 2.0), ('B4', 44.8, .5), ('Fs4', 45.4, 2.3), ('G4', 47.8, .5), ('D5', 48.4, 2.7), ('Cs5', 51.4, 1.4), ('E5', 52.9, 1.6)]: put(strings(n(m), d + .7, .85, .3, .8, 8), at, .17, -.15, .5)
 # ---- 54.4-70 Earthrise, and home ----
 chord(54.4, 4.0, 'E2 B2 G3 B3 D4', .22, .35, 1.2, 1.8); chord(58.2, 3.6, 'G2 D3 B3 D4 Fs4', .34, .55, .9, 1.4); chord(61.6, 2.8, 'Fs2 D3 A3 D4', .30, .55, .7, 1.2); chord(64.2, 2.6, 'G2 D3 G3 B3 E4', .34, .65, .7, 1.0); chord(66.6, 2.9, 'A1 E3 A3 D4 E4', .34, .6, .6, 1.4)
 for m, at, v in [('B4', 55.0, .45), ('G4', 56.2, .4), ('D5', 57.2, .5), ('Fs5', 58.4, .7), ('E5', 59.4, .55), ('D5', 60.0, .55), ('A4', 60.8, .5), ('D5', 61.8, .6), ('Fs5', 62.6, .6), ('G5', 64.2, .65), ('Fs5', 65.4, .6), ('E5', 66.6, .6), ('D5', 67.8, .5), ('A4', 68.8, .42)]: put(piano(n(m), v, 5.), at, .34, .1, .5)
@@ -80,7 +81,7 @@ for at, p, g in ((30.0, (-.2, .9), .85), (45.8, (-.2, -.9), .75), (50.6, (.1, -.
 # attitude jets: cold gas in short puffs whenever the ship turns
 for at, d, p in ((3.3, .5, -.6), (3.95, .22, -.6), (5.9, .4, .6), (14.2, .5, .7), (14.9, .2, .7), (17.6, .35, -.6), (27.3, .3, .6), (33.6, .5, -.5), (34.3, .2, -.5), (43.0, .4, .6), (54.2, .45, -.6), (54.85, .2, -.6), (56.9, .3, .6), (62.6, .5, .6), (67.0, .45, -.6), (69.0, .3, .5)):
     u = tv(d + .25); nz = rng.normal(0, 1, len(u)); F((bp(nz, 900, 7000) * .8 + bp(nz, 140, 420) * .7) * np.clip(u / .015, 0, 1) * np.where(u < d, .75 + .25 * np.exp(-u / .05), .75 * np.exp(-(u - d) / .05)), at, .17, p, .3)
-F(whoosh(3.0, 2.7, 300, 9000, (0, 0)), 38.9, .30, wet=.5); F(shatter(2.6, 120, 2600, 9500), 41.6, .16, wet=.8); F(sub(3.2, 80, 28, .5, 2.), 41.6, .5, wet=.1)
+F(whoosh(3.0, 2.7, 300, 9000, (0, 0)), 39.5, .30, wet=.5); F(shatter(2.6, 120, 2600, 9500), 42.35, .16, wet=.8); F(sub(3.2, 80, 28, .5, 2.), 42.35, .5, wet=.1)
 F(whoosh(8.6, 4.2, 60, 2600, (-.7, .7)), 61.4, .44, wet=.25); F(whoosh(5.0, 2.6, 400, 9000, (.9, -.9)), 63.2, .24, wet=.3); F(whoosh(2.6, 1.0, 120, 2400, (.5, -.3)), 67.2, .20, wet=.35)
 
 # ================= hall (circular) and master =================
@@ -88,6 +89,7 @@ L = int(3.6 * SR); u = np.arange(L) / SR; ir = rng.normal(0, 1, (L, 2)) * (np.ex
 def hall(s): return np.stack([np.fft.irfft(np.fft.rfft(s[:, c]) * np.fft.rfft(ir[:, c], N), N) for c in range(2)], 1)
 M, X = music + .9 * hall(send_m), fx + .8 * hall(send_f)
 M *= curve([(0, 1), (12, 1), (14, 1.25), (17, 1.5), (27, 1.4), (31, 1), (33, 1), (36, 1.15), (39.5, 1.1), (41, 1), (53, 1), (55, 1.2), (58, 1), (70, 1)], N)[:, None]; M = hp(np.concatenate([M[-SR:], M]), 28)[SR:]; X = hp(np.concatenate([X[-SR:], X]), 28)[SR:]
+stop = curve([(0, 1), (42.02, 1), (42.10, .10), (42.33, .10), (42.345, 1), (70, 1)], N)[:, None]; M *= stop; X *= stop   # one held breath before the sun
 rms = lambda x: np.sqrt((x ** 2).mean()); M *= .10 / rms(M); X *= .064 / rms(X)
 sf.write(f'{out}/music.wav', M.astype(np.float32), SR, subtype='FLOAT'); sf.write(f'{out}/fx.wav', X.astype(np.float32), SR, subtype='FLOAT'); sf.write(f'{out}/pre.wav', (M + X).astype(np.float32), SR, subtype='FLOAT')
 def loud(p): e = sp.run(['ffmpeg', '-i', p, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr.split('Summary:')[-1]; g = lambda k: float(e.split(k)[1].split()[0]); return g('I:'), g('Peak:'), g('LRA:')
