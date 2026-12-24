@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>The Last Moon 2026</title>
+<meta name="claude:search" content="A vertical, narrated 3D film about the last full Moon of 2026, drawn live in the browser with WebGL. Press play, scrub by chapter, go fullscreen, tap the Moon for astronomical data, long-press for immersive mode. Black, silver and gold; Thai with English titles. Also: supermoon short film, motion graphics, lunar visualisation.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04050a">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<style>
+@font-face{font-family:Kanit;font-weight:200;src:url(fonts/kanit-thai-200-normal.woff2);unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:Kanit;font-weight:200;src:url(fonts/kanit-latin-200-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Kanit;font-weight:300;src:url(fonts/kanit-thai-300-normal.woff2);unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:Kanit;font-weight:300;src:url(fonts/kanit-latin-300-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+:root{color-scheme:dark;--ink:#e9edf5;--dim:#9aa6bd;--gold:#e8cf9a;--line:rgba(200,215,245,.22)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#04050a;color:var(--ink);font:300 16px/1.55 Kanit,"Noto Sans Thai",sans-serif;overflow:hidden;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:22px}
+button:focus-visible,[role=slider]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+#app{position:fixed;inset:0;display:grid;place-items:center;background:#04050a}
+#stage{position:relative;width:min(100vw,56.25vh);height:min(100vh,177.778vw);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#000}
+@supports(height:1dvh){#stage{width:min(100vw,56.25dvh);height:min(100dvh,177.778vw)}}
+#gl,#vid{position:absolute;inset:0;width:100%;height:100%;display:block}
+#vid{object-fit:contain;background:#000}
+#ui{position:absolute;inset:auto 0 0;padding:56px 14px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(2,3,8,.86) 46%);transition:opacity .5s}
+.quiet #ui{opacity:0;pointer-events:none}.quiet{cursor:none}.immersive #ui{display:none}
+#row{display:flex;align-items:center;gap:2px}
+#chap{font-size:14px;color:var(--ink);padding-inline:2px}
+#time{flex:1;font-size:14px;color:var(--dim);padding-inline:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#bar{position:relative;height:32px;cursor:pointer;touch-action:none}
+#bar i{position:absolute;top:15px;height:2px;background:var(--line);border-radius:1px;overflow:hidden}
+#bar i u{position:absolute;inset:0;background:linear-gradient(90deg,#c9d5ec,var(--gold));transform-origin:0 0;transform:scaleX(0)}
+#knob{position:absolute;top:10px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;box-shadow:0 0 14px 2px rgba(232,207,154,.65)}
+button[aria-pressed=true]{color:var(--gold)}
+.sheet{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 22px calc(30px + env(safe-area-inset-bottom));transition:opacity .9s}
+.sheet.gone{opacity:0;pointer-events:none}
+#open{justify-content:flex-end;background:#02030a url(poster.jpg) center/cover}
+#open::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(2,3,8,.92) 82%)}
+#open>*{position:relative}
+h1{font-size:clamp(20px,5.4cqw,26px);font-weight:200;line-height:1.35;margin:0 0 18px}
+.go{border:1px solid var(--gold);color:var(--gold);padding:0 34px;min-height:52px;border-radius:26px;font-size:18px;background:rgba(4,5,12,.45);transition:background .3s}
+.go:hover{background:rgba(232,207,154,.16)}.go:disabled{border-color:var(--line);color:var(--dim);cursor:default}
+.hint{font-size:14px;color:var(--dim);margin:14px 0 0;max-width:34ch}
+#end{justify-content:center;gap:12px;background:rgba(2,3,8,.55)}
+#card{position:absolute;inset:auto 10px calc(10px + env(safe-area-inset-bottom));max-height:78%;overflow:auto;background:rgba(8,11,22,.90);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:20px;padding:16px 18px 18px;touch-action:pan-y;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .35s;user-select:text;-webkit-user-select:text}
+#card.gone{transform:translateY(30px);opacity:0;pointer-events:none;visibility:hidden}
+#card header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+h2{font-size:20px;font-weight:300;margin:0;color:var(--gold)}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;font-size:15px}
+dt{color:var(--dim);padding:7px 0;border-top:1px solid var(--line)}dd{margin:0;padding:7px 0;text-align:end;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#card p{font-size:13px;color:var(--dim);margin:12px 0 0}
+#toast{position:absolute;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:88%;background:rgba(8,11,22,.86);border:1px solid var(--line);border-radius:18px;padding:8px 16px;font-size:14px;text-align:center;transition:opacity .4s;pointer-events:none}
+#toast.gone{opacity:0}
+#stage{container-type:size}
+@media(max-width:360px){#fs{order:9}#row button{min-width:40px}}
+@media(prefers-reduced-motion:reduce){.sheet,#ui,#card,#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"><main id="stage" aria-label="ภาพยนตร์สั้น The Last Moon">
+  <canvas id="gl"></canvas><video id="vid" playsinline preload="none" hidden></video>
+  <div id="ui">
+    <div id="chap"></div>
+    <div id="bar" role="slider" tabindex="0" aria-label="ตำแหน่งเวลา" aria-valuemin="0" aria-valuemax="114" aria-valuenow="0"></div>
+    <div id="row">
+      <button id="play" aria-label="เล่น"></button>
+      <span id="time"></span>
+      <button id="gyro" aria-label="ขยับมือถือเพื่อขยับดวงจันทร์" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="1.6"/><path d="M4.5 8.5C3 10.6 3 13.4 4.5 15.5M19.5 8.5c1.5 2.100 1.500 4.900 0 7"/></svg></button>
+      <button id="info" aria-label="ข้อมูลดวงจันทร์"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.01"/></svg></button>
+      <button id="replay" aria-label="ชมซ้ำแบบ Cinematic Replay"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500M4 4v4.500h4.500"/></svg></button>
+      <button id="mute" aria-label="ปิดเสียง"></button>
+      <button id="fs" aria-label="เต็มจอ"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </div>
+  <section id="end" class="sheet gone"><button class="go" id="again">Cinematic Replay</button><button class="go" id="facts" style="border-color:var(--line);color:var(--ink)">ข้อมูลดวงจันทร์คืนนี้</button></section>
+  <aside id="card" class="gone" aria-label="ข้อมูลทางดาราศาสตร์">
+    <header><h2>ดวงจันทร์ 24 ธ.ค. 2026</h2><button id="shut" aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <dl>
+      <dt>เต็มดวงพอดี</dt><dd>08:28 น. เวลาไทย<br>10:28 น. เวลาญี่ปุ่น</dd>
+      <dt>ระยะห่างจากโลก</dt><dd>356,738 กม.</dd>
+      <dt>จุดใกล้โลกที่สุด</dt><dd>356,647 กม.<br>24 ธ.ค. ราว 15:30 น.</dd>
+      <dt>ขนาดปรากฏ</dt><dd>33.49 ลิปดา</dd>
+      <dt>เทียบเต็มดวงไกลสุดของปี</dt><dd>31 พ.ค. 406,135 กม.<br>เล็กกว่า ที่ 29.41 ลิปดา</dd>
+      <dt>คืน 24 ธ.ค. (19:00 น.)</dt><dd>สว่าง 99.6%</dd>
+    </dl>
+    <p>ที่มา: U.S. Naval Observatory, NASA/JPL Horizons (DE441), timeanddate, Swiss Ephemeris. ระยะวัดจากศูนย์กลางโลกถึงศูนย์กลางดวงจันทร์ เวลาญี่ปุ่นและจุดใกล้โลกแปลงจากเวลาสากล</p>
+  </aside>
+  <section id="open" class="sheet"><h1>พระจันทร์เต็มดวง<br>ครั้งสุดท้ายแห่งปี</h1><button class="go" id="start" disabled>กำลังโหลด 0%</button><p class="hint">ใส่หูฟังจะได้อรรถรสที่สุด แตะดวงจันทร์เพื่อดูข้อมูล กดค้างเพื่อเข้า Immersive Mode</p></section>
+  <div id="toast" class="gone" role="status"></div>
+</main></div>
+<script type="module">
+const $ = i => document.getElementById(i), stage = $('stage'), cv = $('gl'), vid = $('vid');
+const T = 114, CH = [[0, 'The Silence'], [8, 'The Revelation'], [20, 'The Invisible Force'], [35, 'When the World Looks Up'], [48, 'The Celestial Opposition'], [62, 'Let Go'], [78, 'The Impossible Transition'], [92, 'The Final Signature'], [102.6, 'Credits']];
+const I = { play: '<svg viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke-width="2.600"/></svg>', on: '<svg viewBox="0 0 24 24"><path d="M5 10v4h3l4 3.500v-11L8 10zM15.500 9.500c1.300 1.500 1.300 3.500 0 5M18 7c2.600 3 2.600 7 0 10"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M5 10v4h3l4 3.500v-11L8 10zM16 10l4 4M20 10l-4 4"/></svg>' };
+const media = new Audio(); media.preload = 'auto'; media.src = 'audio/the-last-moon.mp3';
+let film = null, mode = 'gl', playing = false, t = 0, last = 0, ready = false, audioOK = true, immersive = false, scale = 1, slow = [], started = false;
+const par = { x: 0, y: 0, tx: 0, ty: 0 }; let gyroOn = false, g0 = null, cine = false;
+media.addEventListener('error', () => { audioOK = false; });
+
+// ---- timeline ----
+$('bar').innerHTML = CH.map(([a], i) => { const b = i + 1 < CH.length ? CH[i + 1][0] : T; return `<i style="left:calc(${a / T * 100}% + 1px);width:calc(${(b - a) / T * 100}% - 2px)"><u></u></i>`; }).join('') + '<span id="knob"></span>';
+const seg = [...$('bar').querySelectorAll('u')], mmss = s => `${s / 60 | 0}:${String(s % 60 | 0).padStart(2, '0')}`; let lastSec = -1;
+function hud() { CH.forEach(([a], i) => { const b = i + 1 < CH.length ? CH[i + 1][0] : T; seg[i].style.transform = `scaleX(${Math.min(1, Math.max(0, (t - a) / (b - a)))})`; }); $('knob').style.left = t / T * 100 + '%'; const s = t | 0; if (s !== lastSec) { lastSec = s; let c = 0; CH.forEach(([a], i) => { if (t >= a) c = i; }); $('chap').textContent = CH[c][1]; $('time').textContent = `${mmss(t)} / ${mmss(T)}`; $('bar').setAttribute('aria-valuenow', s); $('bar').setAttribute('aria-valuetext', `${mmss(t)} ${CH[c][1]}`); } }
+const src = () => mode === 'video' ? vid : media;
+function seek(x) { t = Math.min(T - .05, Math.max(0, x)); const m = src(); try { m.currentTime = t; } catch {} $('end').classList.add('gone'); dirty = true; hud(); }
+let dirty = true, idle = 0;
+const wake = () => { stage.classList.remove('quiet'); clearTimeout(idle); idle = setTimeout(() => { if (playing && $('card').classList.contains('gone')) stage.classList.add('quiet'); }, 2600); };
+function setPlay(p) { playing = p; $('play').innerHTML = p ? I.pause : I.play; $('play').setAttribute('aria-label', p ? 'หยุดชั่วคราว' : 'เล่น'); const m = src(); if (p) { last = performance.now(); if (mode === 'video' || audioOK) m.play().catch(e => { if (e.name === 'NotAllowedError' && mode === 'gl') audioOK = false; else if (mode === 'gl' && e.name === 'NotSupportedError') audioOK = false; }); } else m.pause(); wake(); }
+function toggle() { if (t >= T - .1) seek(0); setPlay(!playing); }
+function setMute(m) { media.muted = vid.muted = m; $('mute').innerHTML = m ? I.off : I.on; $('mute').setAttribute('aria-label', m ? 'เปิดเสียง' : 'ปิดเสียง'); }
+function toast(s) { $('toast').textContent = s; $('toast').classList.remove('gone'); clearTimeout(toast.h); toast.h = setTimeout(() => $('toast').classList.add('gone'), 2600); }
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+async function full(on) { try { if (on && !fsEl()) await ($('app').requestFullscreen || $('app').webkitRequestFullscreen).call($('app')); else if (!on && fsEl()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); return true; } catch { return false; } }
+function card(on) { $('card').classList.toggle('gone', !on); wake(); }
+function immerse(on) { immersive = on; stage.classList.toggle('immersive', on); if (on) { full(true); card(false); toast('Immersive Mode กดค้างอีกครั้งเพื่อออก'); if (!playing) setPlay(true); } else { cine = false; toast('ออกจาก Immersive Mode'); wake(); } }
+
+// ---- sizing: internal resolution follows the device, never above 1080 x 1920 ----
+function size() { const r = stage.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 3), w = Math.min(1080, r.width * d) * scale; const W = Math.max(270, Math.round(w / 2) * 2); return [W, Math.round(W * 16 / 9 / 2) * 2]; }
+let dim = [540, 960]; const resize = () => { dim = size(); dirty = true; }; addEventListener('resize', resize); document.addEventListener('fullscreenchange', resize);
+
+// ---- main loop: the sound is the clock ----
+let prev = 0;
+function loop(now) {
+  requestAnimationFrame(loop); if (!ready) return; const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (playing) {
+    if (mode === 'video') t = vid.currentTime; else { t += dt; if (audioOK && !media.paused && media.readyState > 2) { const e = media.currentTime - t; if (Math.abs(e) > .18) t = media.currentTime; else t += e * .08; } }
+    if (t >= T - .06 || src().ended) { t = T - .06; setPlay(false); immersive && immerse(false); $('end').classList.remove('gone'); stage.classList.remove('quiet'); }
+    hud();
+  }
+  if (mode === 'video') return;
+  if (cine) { par.tx = .55 * Math.sin(now / 5200); par.ty = .4 * Math.sin(now / 6900 + 1); }
+  const k = 1 - Math.exp(-dt * 5), ox = par.x, oy = par.y; par.x += (par.tx - par.x) * k; par.y += (par.ty - par.y) * k; if (Math.abs(ox - par.x) + Math.abs(oy - par.y) > 4e-4) dirty = true;
+  if (!playing && !dirty) { prev = 0; return; } dirty = false;
+  film.S.par.x = par.x; film.S.par.y = par.y; film.frame(t, dim[0], dim[1]);
+  // adaptive quality
+  if (playing && !document.hidden) { if (prev) { slow.push(now - prev); if (slow.length >= 45) { slow.sort((a, b) => a - b); const m = slow[22]; slow = []; if (m > 24 && scale > .42) { scale = Math.max(.42, scale * (m > 45 ? .7 : .85)); resize(); } else if (m > 110 && scale <= .42) { toVideo('เครื่องนี้วาดสดไม่ทัน เปลี่ยนเป็นวิดีโอให้แล้วค่ะ'); } else if (m < 15 && scale < 1) { scale = Math.min(1, scale * 1.08); resize(); } } } prev = now; } else prev = 0;
+}
+function toVideo(msg) { if (mode === 'video') return; const p = playing; media.pause(); mode = 'video'; cv.hidden = true; vid.hidden = false; vid.src = 'the-last-moon.mp4'; vid.muted = media.muted; $('gyro').hidden = true; const go = () => { try { vid.currentTime = t; } catch {} if (p) setPlay(true); }; vid.addEventListener('loadedmetadata', go, { once: true }); vid.addEventListener('error', () => toast('เปิดวิดีโอไม่ได้ ลองโหลดหน้านี้ใหม่นะคะ')); vid.load(); if (msg) toast(msg); }
+
+// ---- gestures ----
+let down = null, hold = 0;
+const rel = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height, r.width / r.height]; };
+stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') wake(); if (!gyroOn && !cine && (e.pointerType === 'mouse' || down)) { const [x, y] = rel(e); par.tx = Math.max(-1, Math.min(1, (x - .5) * 2)); par.ty = Math.max(-1, Math.min(1, (y - .5) * 2)); } if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14) { clearTimeout(hold); down.moved = true; } });
+stage.addEventListener('pointerleave', () => { if (!gyroOn) par.tx = par.ty = 0; });
+stage.addEventListener('pointerdown', e => { if (e.target.closest('#ui,#card,.sheet') || !started) return; down = { x: e.clientX, y: e.clientY, moved: false, held: false, at: e.timeStamp }; hold = setTimeout(() => { if (down) { down.held = true; immerse(!immersive); } }, 650); });
+const up = e => { clearTimeout(hold); const d = down; down = null; if (e.pointerType !== 'mouse' && !gyroOn) par.tx = par.ty = 0; if (!d || d.moved || d.held || e.type === 'pointercancel') return; if (e.timeStamp - d.at > 650) return immerse(!immersive); if (!$('card').classList.contains('gone')) return card(false); const h = film && mode === 'gl' && film.S.hit, [x, y, a] = rel(e); if (h && h.z < 1 && h.r > .012 && Math.hypot((x - h.x) * a, y - h.y) < Math.max(h.r, .045)) return card(true); if (e.pointerType !== 'mouse' && stage.classList.contains('quiet') && !immersive) return wake(); if (!immersive) toggle(); };
+stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up); stage.addEventListener('contextmenu', e => e.preventDefault());
+const bar = $('bar'); let scrub = false, was = false; const bx = e => { const r = bar.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * T); };
+bar.addEventListener('pointerdown', e => { scrub = true; was = playing; setPlay(false); bar.setPointerCapture(e.pointerId); bx(e); }); bar.addEventListener('pointermove', e => scrub && bx(e)); const drop = () => { if (scrub) { scrub = false; if (was) setPlay(true); } }; bar.addEventListener('pointerup', drop); bar.addEventListener('pointercancel', drop);
+addEventListener('keydown', e => { if (!started || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === ' ' && e.target.closest('button')) return; const f = { ' ': toggle, k: toggle, arrowright: () => seek(t + 5), arrowleft: () => seek(t - 5), m: () => setMute(!media.muted), f: () => full(!fsEl()), i: () => card($('card').classList.contains('gone')), escape: () => { card(false); immersive && immerse(false); } }[k]; if (f) { e.preventDefault(); f(); wake(); } });
+$('play').onclick = toggle; $('mute').onclick = () => { setMute(!media.muted); wake(); }; $('info').onclick = () => card($('card').classList.contains('gone')); $('shut').onclick = () => card(false);
+$('fs').onclick = async () => { if (!await full(!fsEl())) toast('อุปกรณ์นี้ไม่รองรับเต็มจอ'); };
+const cinematic = () => { seek(0); par.x = par.y = 0; immerse(true); cine = !gyroOn; toast('Cinematic Replay'); };
+$('replay').onclick = cinematic; $('again').onclick = cinematic; $('facts').onclick = () => { $('end').classList.add('gone'); card(true); };
+
+// ---- motion sensor (only offered on touch devices, only after a tap) ----
+if (matchMedia('(pointer:coarse)').matches && 'DeviceOrientationEvent' in window) $('gyro').hidden = false;
+const tilt = e => { if (e.gamma == null) return; tilt.ok = true; g0 = g0 || [e.gamma, e.beta]; g0[0] += (e.gamma - g0[0]) * .004; g0[1] += (e.beta - g0[1]) * .004; par.tx = Math.max(-1, Math.min(1, (e.gamma - g0[0]) / 22)); par.ty = Math.max(-1, Math.min(1, (e.beta - g0[1]) / 22)); };
+$('gyro').onclick = async () => { if (gyroOn) { gyroOn = false; removeEventListener('deviceorientation', tilt); par.tx = par.ty = 0; $('gyro').setAttribute('aria-pressed', 'false'); return; } try { const D = DeviceOrientationEvent; if (D.requestPermission && await D.requestPermission() !== 'granted') throw 0; tilt.ok = false; g0 = null; addEventListener('deviceorientation', tilt); gyroOn = true; cine = false; $('gyro').setAttribute('aria-pressed', 'true'); setTimeout(() => { if (gyroOn && !tilt.ok) { gyroOn = false; removeEventListener('deviceorientation', tilt); $('gyro').setAttribute('aria-pressed', 'false'); toast('อ่านเซนเซอร์ไม่ได้ ลากนิ้วบนภาพแทนได้ค่ะ'); } else toast('เอียงเครื่องเพื่อขยับมุมมอง'); }, 900); } catch { toast('ไม่ได้รับสิทธิ์เซนเซอร์ ลากนิ้วบนภาพแทนได้ค่ะ'); } };
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlay(false); });
+
+// ---- boot ----
+function begin() { started = true; $('open').classList.add('gone'); setTimeout(() => $('open').hidden = true, 950); seek(0); setPlay(true); }
+$('start').onclick = begin; setMute(false); $('play').innerHTML = I.play; hud();
+function canPlay() { ready = true; $('start').disabled = false; $('start').textContent = 'เริ่มชม'; last = performance.now(); }
+(async () => {
+  try {
+    const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('no webgl2'); probe.getExtension('WEBGL_lose_context')?.loseContext(); if (new URLSearchParams(location.search).has('video')) throw new Error('video requested');
+    const { createFilm } = await import('./film.js'), touch = matchMedia('(pointer:coarse)').matches; if (touch) scale = .72;
+    film = await createFilm(cv, { samples: touch ? 2 : 4, onProgress: p => { $('start').textContent = `กำลังโหลด ${Math.round(p * 90)}%`; } });
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); toVideo('การ์ดจอหยุดทำงาน เปลี่ยนเป็นวิดีโอให้แล้วค่ะ'); }); resize();
+    // compile every shader before the first frame is seen
+    const warm = [4, 14, 24, 32, 36.8, 43, 50.5, 57, 66, 74, 80, 86, 97]; for (const [i, w] of warm.entries()) { film.frame(w, 270, 480); $('start').textContent = `กำลังโหลด ${90 + Math.round((i + 1) / warm.length * 10)}%`; await new Promise(r => setTimeout(r)); } dirty = true;
+  } catch (e) { console.warn(e); toVideo(); }
+  canPlay();
+})();
+requestAnimationFrame(loop);
+window.__p = { get t() { return t; }, get mode() { return mode; }, get film() { return film; }, get scale() { return scale; }, seek, setPlay };
+</script>
+</body>
+</html>
