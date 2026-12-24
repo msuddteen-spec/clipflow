@@ -1,0 +1,6 @@
+// speed, height and near passes along the flight path, for the sound: node flight.mjs data/layout.json out.json
+import fs from 'fs'; import { pos, look, speed, T, CUT } from '../web/path.js';
+const L = JSON.parse(fs.readFileSync(process.argv[2])), v = [], y = [], pass = []; for (let i = 0; i < T * 20; i++) { v.push(+speed(i / 20).toFixed(2)); y.push(+pos(i / 20)[1].toFixed(2)); }
+const pts = []; for (const s of [-1, 1]) for (const a of [5.2, 9.1]) for (let i = 0; i < 11; i++) pts.push(['col', [s * a, 0, -8.9 - i * 2.75], 27, 37]); for (const [a, b] of L.wires) if (Math.abs(a[2] - b[2]) < 3 && a[2] > 104) pts.push(['wire', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], 8, 13]);
+for (const [k, p, t0, t1] of pts) { let m = 9, at = 0; for (let t = t0; t < t1; t += .02) { const c = pos(t), d = Math.hypot(c[0] - p[0], k === 'col' ? 0 : c[1] - p[1], c[2] - p[2]); if (d < m) { m = d; at = t; } } if (m < (k === 'col' ? 2.2 : 3.5)) { const c = pos(at), l = look(at), f = [l[0] - c[0], l[2] - c[2]], r = [-f[1], f[0]], q = ((p[0] - c[0]) * r[0] + (p[2] - c[2]) * r[1]) / Math.hypot(...r) / Math.max(m, .3); pass.push([k, +at.toFixed(2), +m.toFixed(2), +q.toFixed(2)]); } }
+pass.sort((a, b) => a[1] - b[1]); fs.writeFileSync(process.argv[3], JSON.stringify({ v, y, pass })); console.log(pass.length, pass.map(p => p.join('/')).join(' '));
