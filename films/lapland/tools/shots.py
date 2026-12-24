@@ -1,6 +1,6 @@
 """The film as data: eight cinema shots, 24 fps, 60 s, cut on the bars of the score (2.5 s each).  usage: shots.py datadir -> frames.bin [stills: shots.py datadir out.bin t1 t2 ...]
 map coordinates: x east, y north, z height above datum"""
-import sys, json, numpy as np
+import sys, os, json, numpy as np
 sys.argv[1] = sys.argv[1].rstrip('/'); import world as W
 D = W.D; FPS, T = 24, 60.; A = lambda *a: np.array(a, float); G = json.load(open(D + 'props.json')); IX = json.load(open(D + 'actors.json')); IH = np.load(D + 'inner.npz'); H = IH['H']
 _x, _y = np.arange(W.T2[0], W.T2[1] + .1, .3), np.arange(W.T2[2], W.T2[3] + .1, .3); H2 = W.ridge(*np.meshgrid(_x, _y))[0]; _fc = {}
@@ -19,7 +19,7 @@ def dirv(az, el): a, e = np.radians(az), np.radians(el); return A(np.sin(a) * np
 def spline(ks, u):
     """Catmull-Rom through equally spaced points"""
     P = [np.asarray(k, float) for k in ks]; P = [2 * P[0] - P[1]] + P + [2 * P[-1] - P[-2]]; n = len(ks) - 1; x = clamp(u) * n; i = min(n - 1, int(x)); f = x - i; a, b, c, d = P[i:i + 4]; return .5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3)
-END = (-14., 47.)  # azimuth, elevation of the sky frame shared by the first and the last image
+END = (146., 47.)  # azimuth, elevation of the sky frame shared by the first and the last image
 # ---------- people ----------
 R = np.random.default_rng(24); WALK = [((-34, -14), (14, 4), 1.05), ((20, 2), (-24, -26), 1.0), ((14.5, -20), (-6, -9), 1.1), ((66, 14), (22, 8), 1.0), ((-30, -34), (6, -16), 1.05), ((30, 0), (62, 6), 1.1), ((-44, 0), (-12, -14), .95), ((12, -17), (-10, -44), 1.), ((-22, -7), (-30, -46), 1.), ((44, 4), (14, -14), 1.05), ((-8, -40), (12, -20), .9), ((2, 4), (34, 8), 1.)]
 STAND = [(-11.2, -19.0, 210, 0), (-10.1, -19.6, 215, 2), (-12.6, -25.2, 20, 1), (9.4, -9.6, 130, 0), (10.6, -8.4, 150, 2), (0.2, -10.2, 40, 0), (-.9, -9.2, 45, 0), (3.0, -12.2, 10, 1), (-5.4, -31.2, 130, 2), (-6.3, -32.0, 110, 0), (-9.0, -29.6, 118, 1), (-21., -26.4, 70, 0), (-20.2, -27.6, 40, 0), (18., -15.2, 200, 0), (33, 3, 180, 0), (-33.6, -12, 30, 2), (-32.6, -11, 210, 0), (58, 2, 100, 0), (59, 1, 280, 2)]
@@ -50,8 +50,8 @@ def team(path, t, dt, s, n, freq, gap=2.55, first=3.55, hover=0., phase0=0.):
 # ---------- shots: each returns eye, target or direction, vertical fov, focus point/distance, lens radius, params ----------
 C0 = A(26.6, -34.2); SP = G['spire']; TREE = A(5.0, -5.5); LY = G['line'][2]; MOON = dict(maz=232., mel=26., mi=.42)
 def s1(t, u):  # over the snow-laden crowns of the ridge; comes down from the aurora
-    x, y = -372 - 7 * u, 900 + 21 * u; k = ss(.03, .92, u); e = A(x, y, gnd(-380, 915) + 18.5 - 3.0 * u); az = END[0] + 6 * ss(.1, 1, u); el = lerp(END[1], .8, k)
-    return dict(e=e, d=dirv(az, el), fov=50 - 4 * k, focus=lerp(200, 15, ss(.35, .75, u)), lens=.055, a=(1.15, 1, 1, .55), again=2.6, moon=(66, 17, .72 + .25 * k), haze=.0015, snow=.25, expo=1.15 + .20 * k)
+    x, y = -372 + 9 * u, 908 - 21 * u; k = ss(.03, .92, u); e = A(x, y, gnd(-366, 893) + 18.5 - 3.0 * u); az = END[0] + 11 * ss(.1, 1, u); el = lerp(END[1], .8, k)
+    return dict(e=e, d=dirv(az, el), fov=50 - 4 * k, focus=lerp(200, 15, ss(.35, .75, u)), lens=.055, a=(1.15, 1, 1, .55), again=1.15, moon=(228, 17, .72 + .25 * k), haze=.0015, snow=.25, expo=1.15 + .20 * k)
 def s2(t, u):  # crane: out of the trees, the village opens
     k = glide(u); e = spline([(150, -276, 14), (145, -266, 20), (138, -251, 33), (131, -236, 48), (126, -225, 61)], k); tg = spline([(60, -120, 24), (32, -76, 22), (14, -46, 21), (4, -30, 25), (-2, -22, 34)], k); return dict(e=e, p=tg, fov=46, focus=lerp(16, 240, ss(.05, .40, u)), lens=.05, a=(1.15, 1, 1, OF[1][1]), at=OF[1][0], again=3.3, moon=(66, 20, .42), haze=.0013, lamps=4.0, expo=1.25, bulbs=1.6)
 def s3(t, u):  # straight down, turning
@@ -69,9 +69,9 @@ def s7(t, u):  # glass-roofed suite under the aurora
     g = next(q for q in G['glass'] if abs(q[0] - 175) < 1.5 and abs(q[1] + 315.7) < 1.5); c = A(*g[:2]); f = A(*g[3:5]); s = A(f[1], -f[0]); k = glide(u); q = c + f * lerp(15.5, 8.4, k) + s * lerp(-8.5, -3.0, k); z = g[2]; return dict(e=A(*q, max(z + lerp(1.1, 2.6, sm(0, 1, u)), gnd(*q) + lerp(.95, 1.5, u))), p=A(*(c + s * lerp(1.6, .2, k)), z + lerp(3.6, 3.0, k)), fov=46, focus=('p', A(*c, z + 1.2)), lens=.034, a=(1.25, 1, 1, OF[6][1]), at=OF[6][0], again=2.3, moon=(300, 26, .40), haze=.0016, lamps=5., expo=1.05, snow=.7, smoke=0.)
 def s8santa(t, ahead=0.):  # across the aurora, right to left, climbing
     if ahead: e = .012; b, b2 = s8santa(t), s8santa(t + e); return s8santa(t + ahead * e / np.linalg.norm(b2 - b))
-    q = (t - 53.9) / 5.0; az = np.radians(lerp(18, -56, q)); el = np.radians(lerp(16, 44, q) + 3.0 * np.sin(q * 6.0)); r = 105 + 45 * q; return A(48 + r * np.sin(az) * np.cos(el), -42 + r * np.cos(az) * np.cos(el), 46 + r * np.sin(el))
-def s8(t, u):  # grand crane from the roofs into the crown of the aurora
-    e = spline([(66, -58, 8.5), (64, -56, 17), (58, -51, 31), (52, -46, 43), (48, -42, 48)], glide(u)); w = ss(.08, 1.0, u); return dict(e=e, d=dirv(lerp(-56, END[0], ss(.05, 1., u)), lerp(-1, END[1], w)), fov=lerp(48, 50, w), focus=lerp(52, 200, ss(.05, .45, u)), lens=.055, a=(1.15 + .15 * np.sin(np.pi * u) ** 2, 1, 1, .55), again=2.6, moon=(66, 18, .42 + .30 * w), haze=.0013 + .0002 * w, lamps=2.9, expo=1.06 + .09 * w, snow=.5 - .25 * w, santa=1)
+    q = (t - 53.9) / 5.0; az = np.radians(lerp(178, 104, q)); el = np.radians(lerp(16, 44, q) + 3.0 * np.sin(q * 6.0)); r = 105 + 45 * q; return A(-31 + r * np.sin(az) * np.cos(el), 27 + r * np.cos(az) * np.cos(el), 40 + r * np.sin(el))
+def s8(t, u):  # grand crane: the square, the great tree, the office; then up into the crown of the aurora
+    e = spline([(-16, 9, 13.5), (-18, 12, 17.5), (-22, 17, 26), (-27, 23, 36), (-31, 27, 42)], glide(u)); w = ss(.10, 1.0, u); return dict(e=e, d=dirv(lerp(134, END[0], ss(.05, 1., u)), lerp(-6, END[1], w)), fov=lerp(52, 50, w), focus=lerp(56, 200, ss(.10, .5, u)), lens=lerp(.04, .055, u), a=(1.15 + .15 * np.sin(np.pi * u) ** 2, 1, 1, .55), again=1.15 + .25 * (1 - w), moon=(228, 18, .40 + .32 * w), haze=.0013 + .0002 * w, lamps=3.1, expo=1.10 + .05 * w, snow=.5 - .25 * w, santa=1)
 OF = [(0, .55), (20, 1.6), (0, 0), (0, -.75), (0, .2), (0, .4), (0, -.9), (0, .55)]  # aurora clock offset and north-south shift per shot
 SHOTS = [(0, 7.5, s1), (7.5, 15, s2), (15, 20, s3), (20, 27.5, s4), (27.5, 35, s5), (35, 42.5, s6), (42.5, 50, s7), (50, 60, s8)]
 def cam(q):
@@ -106,7 +106,6 @@ def cull(clear=False):
         if fn is s6: k = (y > P[:, 1].min() - 3) & (y < W.trail(x) - 1) & (x > -500) & (x < -366); keep = np.zeros(len(T), bool); m[k & ~keep] |= 1 << i
         if fn is s2 and clear: k = (x > 5) & (x < 150) & (y > -235) & (y < -60) & (rnd < .72); k[nf:] = False; m[k] |= 1 << i
         if fn is s7: g = next(q for q in G['glass'] if abs(q[0] - 175) < 1.5 and abs(q[1] + 315.7) < 1.5); k = np.hypot(x - g[0] - 4, y - g[1] - 6) < 13; m[k] |= 1 << i
-        if fn is s8: k = (np.hypot(x - 52, y + 48) < 24); m[k] |= 1 << i
     if clear: k = m[:nf] == 0; T[:nf][k].astype(np.float32).tofile(D + 'forest.bin'); print('felled', int((~k).sum())); return cull()
     m.tofile(D + 'cull.bin'); print('culled per shot', [int((m >> i & 1).sum()) for i in range(8)])
 if __name__ == '__main__':
@@ -115,7 +114,7 @@ if __name__ == '__main__':
     sys.argv = [a for a in sys.argv if a != '--cull']
     if len(sys.argv) > 3: open(sys.argv[2], 'wb').write(b''.join(record(float(t)).tobytes() for t in sys.argv[3:]))
     else:
-        n = int(T * FPS); rs = [record(i / FPS) for i in range(n)]; open(D + 'frames.bin', 'wb').write(b''.join(r.tobytes() for r in rs)); print(n, 'frames')
+        n = int(T * FPS); rs = [record(i / FPS) for i in range(n)]; open(D + 'frames.tmp', 'wb').write(b''.join(r.tobytes() for r in rs)); os.replace(D + 'frames.tmp', D + 'frames.bin'); print(n, 'frames')
         e = np.array([r[[0, 1, 2, 9, 10, 11]] for r in rs]); c = [int(s[0] * FPS) for s in SHOTS] + [n]
         for i in range(8): p = e[c[i]:c[i + 1]]; v = np.linalg.norm(np.diff(p[:, :3], axis=0), axis=1) * FPS; w = np.degrees(np.arccos(np.clip((p[1:, 3:] * p[:-1, 3:]).sum(1), -1, 1))) * FPS; print(i + 1, 'speed %.1f-%.1f m/s' % (v.min(), v.max()), 'turn %.1f-%.1f deg/s' % (w.min(), w.max()), 'height', np.round(p[[0, -1], 1], 1))
         print('loop', np.abs(e[0, 3:] - e[-1, 3:]).max())
