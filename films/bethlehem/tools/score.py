@@ -22,10 +22,14 @@ def mbox(m, d=2.6, v=.6):                                       # comb of a musi
 def cbell(m, d=6.):                                             # church bell: hum, prime, minor third, fifth, nominal
     u = tv(d); q = f(m); s = sum(a * np.sin(2 * np.pi * q * r * u + r * 3) * np.exp(-u / k) for r, a, k in ((.5, .55, 2.4), (1, .8, 1.5), (1.19, .55, 1.1), (1.5, .3, .8), (2., .85, .9), (2.52, .35, .45), (3.0, .25, .35), (4.1, .25, .22), (5.4, .15, .14)))
     return (s + hp(rng.normal(0, 1, len(u)), 2500) * np.exp(-u / .01) * .25) * np.clip(u / .002, 0, 1) * np.clip((d - u) / .8, 0, 1)
-def jingle(v=1.):                                               # a strap of small bells, shaken once
-    u = tv(.32); s = np.zeros((len(u), 2))
-    for _ in range(16): q = rng.uniform(4200, 10800); a = np.sin(2 * np.pi * q * u + rng.uniform(0, 6)) * np.exp(-np.maximum(u - rng.uniform(0, .035), 0) / rng.uniform(.025, .085)) * rng.uniform(.3, 1); p = rng.uniform(.3, 1.27); s += np.stack([a * np.cos(p), a * np.sin(p)], 1)
-    return s * np.clip(u / .004, 0, 1)[:, None] * .12 * v
+jr = np.random.default_rng(1); JB = [(q, jr.uniform(.3, 1.27), [(1, 1, jr.uniform(.05, .14))] + [(jr.uniform(1.15, 2.9), jr.uniform(.2, .9), jr.uniform(.05, .14) * .7) for _ in range(3)]) for q in jr.uniform(2500, 7000, 24)]
+def jingle(v=1.):                                               # a strap of 24 small brass bells: every pellet strikes its shell one to three times per shake
+    w = tv(.62); s = np.zeros((len(w), 2))
+    for q, p, parts in JB:
+        for h in range(jr.integers(1, 4)):
+            u = np.maximum(w - abs(jr.normal(0, .022)) - h * jr.uniform(.015, .05), 0); a = sum(k * np.sin(2 * np.pi * q * r * u + jr.uniform(0, 6)) * np.exp(-u / d) for r, k, d in parts if q * r < 20000) + .3 * jr.normal(0, 1, len(w)) * np.exp(-u / .003)
+            a *= (1 - np.exp(-u / .00025)) * jr.uniform(.15, 1) ** 1.5 * .65 ** h; s += np.stack([a * np.cos(p), a * np.sin(p)], 1)
+    return s * .17 * v
 def kick(at, g): put(sub(.8, 100, 44, .11, 1.4), at, 1.5 * g, 0, .08)
 def line(at, beat, seq, ins, g, pan=0, wet=.4):
     for k, b in seq:
@@ -94,6 +98,7 @@ v = np.interp(t, np.arange(len(FL['v'])) / 20, FL['v']); inside = curve([(0, 0),
 for ch in range(2):
     x = rng.normal(0, 1, N); w = np.linspace(0, 1, SR); x[:SR] = x[:SR] * np.sqrt(w) + rng.normal(0, 1, SR) * np.sqrt(1 - w); k = np.clip(v / 60, 0, 1.2)
     a = bp(x, 160, 700) * (.10 + .9 * k ** 1.3) + bp(x, 700, 3200) * (.02 + .75 * k ** 1.8) + bp(x, 3200, 9000) * (.006 + .35 * k ** 2.2); gust = 1 + .35 * np.interp(t, np.linspace(0, TT, 160), np.append(g_ := rng.normal(0, 1, 159), g_[0]))
+    a = a * curve([(0, .6), (3.6, .6), (4.6, 1), (52.5, 1), (54.5, .45), (59.5, .45), (62, .6)], N)     # the wind makes room for the sleigh
     fx[:, ch] += (a * gust * (1 - .85 * inside) * .62 + bp(x, 90, 500) * inside * .035).astype(np.float32)
 # the drone: four rotors, beating against each other, working harder in climbs and turns
 acc = np.gradient(v, 1 / SR); acc = lp(np.abs(acc), 2.) / 18; rp = 172 + .9 * v + 38 * np.clip(acc, 0, 1.4); mo = np.zeros((N, 2))
@@ -106,9 +111,9 @@ for k, at, m, p in FL['pass']: F(whoosh(.5 if k == 'wire' else .9, .2 if k == 'w
 # Santa: sleigh bells and air, left to right past the moon; right to left over the square, then away
 def bells(a, b, pk, pan, g):
     k = a; i = 0
-    while k < b: e = 1 / (1 + ((k - pk) / .85) ** 2) if k < pk else 1 / (1 + ((k - pk) / 1.25) ** 2); F(jingle(1. if i % 3 == 0 else .62) * np.array([1 - max(0, np.interp(k, *pan)), 1 + min(0, np.interp(k, *pan))]), k, g * (.10 + .9 * e), wet=.45); k += 1 / 6; i += 1
-bells(.27, 4.0, 1.75, ([.3, 1.75, 3.9], [-.85, -.1, .85]), .72); F(whoosh(3.4, 1.6, 300, 7000, (-.9, .9)), .2, .22, wet=.5)
-bells(55.7, 61.2, 57.1, ([55.7, 57.1, 58.3, 61], [.9, .05, -.5, -.1]), 1.0); F(whoosh(3.2, 1.5, 200, 7000, (.9, -.8)), 55.6, .46, wet=.4)
+    while k < b: e = 1 / (1 + ((k - pk) / .85) ** 2) if k < pk else 1 / (1 + ((k - pk) / 1.25) ** 2); F(jingle(1. if i % 2 == 0 else .6) * np.array([1 - max(0, np.interp(k, *pan)), 1 + min(0, np.interp(k, *pan))]), k + jr.normal(0, .007), g * (.10 + .9 * e) * jr.uniform(.8, 1.1), wet=.35); k += .25; i += 1
+bells(.27, 4.0, 1.75, ([.3, 1.75, 3.9], [-.85, -.1, .85]), 1.15); F(whoosh(3.4, 1.6, 300, 5000, (-.9, .9)), .2, .13, wet=.5)
+bells(55.7, 61.2, 57.1, ([55.7, 57.1, 58.3, 61], [.9, .05, -.5, -.1]), 1.9); F(whoosh(3.2, 1.5, 200, 5000, (.9, -.8)), 55.6, .24, wet=.4)
 for i in range(46): at = 57.0 + 3.6 * rng.uniform() ** 1.6; F(bell(rng.choice([98, 101, 103, 106, 110]), 1.0, .3), at, .035 * (1 - (at - 57) / 4.6), rng.uniform(-.7, .4), .7)
 for i in range(16): F(bell(rng.choice([98, 101, 103, 106]), 1.0, .3), .8 + 2.6 * rng.uniform(), .022, rng.uniform(-.8, .5), .7)
 for at in (14.0, 23.3, 28.4, 44.8, 55.2): F(bell(86, 1.8, .6), at + .10, .14, .1, .5); F(bell(93, 1.4, .4), at + .22, .08, .1, .5)                                                # labels
@@ -121,7 +126,7 @@ IR = [room(2.6, .55, 7000, .015), room(5.0, 1.25, 5200, .03)]
 def hall(s, k): return np.stack([np.fft.irfft(np.fft.rfft(s[:, c]) * np.fft.rfft(IR[k][:, c], N), N) for c in range(2)], 1)
 ins = curve([(0, 0), (26.5, 0), (26.6, 1), (49.3, 1), (51.25, .4), (51.3, 0), (62, 0)], N)[:, None]
 M = music + .75 * hall(send_m * (1 - ins), 0) + 1.0 * hall(send_m * ins, 1); X = fx + .7 * hall(send_f * (1 - ins), 0) + .9 * hall(send_f * ins, 1)
-M *= curve([(0, 2.5), (3.6, 2.4), (5, 1.6), (8, 1.45), (12.5, 1.3), (26.5, 1.4), (27.6, 1.6), (41, 1.6), (43, 1.75), (48, 1.8), (49.6, 2.6), (51.2, 2.6), (51.3, 1.1), (56.5, 1.1), (58, 1.45), (61, 2.2), (62, 2.5)], N)[:, None]
+M *= curve([(0, 2.5), (3.6, 2.4), (5, 1.6), (8, 1.45), (12.5, 1.3), (26.5, 1.4), (27.6, 1.6), (41, 1.6), (43, 1.75), (48, 1.8), (49.6, 2.6), (51.2, 2.6), (51.3, 1.0), (56.5, .95), (58, 1.2), (61, 2.1), (62, 2.5)], N)[:, None]
 M = hp(np.concatenate([M[-SR:], M]), 28)[SR:]; X = hp(np.concatenate([X[-SR:], X]), 28)[SR:]
 gate = curve([(0, 1), (51.10, 1), (51.16, .12), (51.285, .12), (51.295, 1), (62, 1)], N)[:, None]; M *= gate; X *= gate                            # a held breath before the sky opens
 rms = lambda x: np.sqrt((x ** 2).mean()); M *= .10 / rms(M); X *= .052 / rms(X)
@@ -129,7 +134,7 @@ rms = lambda x: np.sqrt((x ** 2).mean()); M *= .10 / rms(M); X *= .052 / rms(X)
 def loud(p): e = sp.run(['ffmpeg', '-i', p, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr.split('Summary:')[-1]; g = lambda k: float(e.split(k)[1].split()[0]); return g('I:'), g('Peak:'), g('LRA:')
 g = -14 - loud(f'{out}/pre.wav')[0]
 for _ in range(5):
-    sp.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{out}/wrap.wav', '-af', f'volume={g}dB,equalizer=f=1900:t=o:w=1.6:g=-2,equalizer=f=120:t=o:w=1.4:g=1.5,aresample=192000,alimiter=limit=.80:attack=4:release=90:level=disabled,aresample=48000,atrim=start_sample={SR}:end_sample={SR + N},asetpts=N/SR/TB', f'{out}/mix.wav'], check=True); I, tp, lra = loud(f'{out}/mix.wav')
+    sp.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{out}/wrap.wav', '-af', f'volume={g}dB,equalizer=f=1900:t=o:w=1.6:g=-3.6,equalizer=f=120:t=o:w=1.4:g=1.5,aresample=192000,alimiter=limit=.80:attack=4:release=90:level=disabled,aresample=48000,atrim=start_sample={SR}:end_sample={SR + N},asetpts=N/SR/TB', f'{out}/mix.wav'], check=True); I, tp, lra = loud(f'{out}/mix.wav')
     if abs(I + 14) < .12: break
     g += -14 - I
 print(f'LUFS {I} TP {tp} LRA {lra} gain {g:.1f}')
