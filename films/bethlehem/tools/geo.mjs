@@ -87,7 +87,7 @@ chunk('lane');
       if (k % 2 === (sd > 0 ? 0 : 1)) { const q = add(add(add(o, u, W * .55), nn, .75), [0, 3.35, 0]); light(q[0], q[1], q[2], 16, [1, .6, .28], .12, 26); lamps.push([q[0], q[1], q[2], .5, 3, 1.5]); beam(add(q, [0, .45, 0]), add(add(q, [0, .45, 0]), nn, -.75), .05, .05, M.dark, 1); }
       z = z1; k++; } }
   patch((s, t) => { const z = 216 - 112 * t, x = xc(z) + (s - .5) * 6.2; return [[x, .0, z], [0, 1, 0], x, -z]; }, 14, 190, M.flag, false);
-  for (let z = 206, i = 0; z > 106; z -= 4.6, i++) { const x = xc(z), y = 5.3 + .4 * Math.sin(i * 2.1); string([x - 2.7, y, z], [x + 2.7, y + rr(-.3, .3), z - rr(-.8, .8)], .75, .32, 5, i % 3 === 0 ? -1 : 0, 2); if (i % 2 === 0) signs.push([x, y - 1.05, z, .55]); } }
+  for (let z = 206, i = 0; z > 106; z -= 4.6, i++) { const x = xc(z), y = 5.3 + .4 * Math.sin(i * 2.1); string([x - 2.7, y, z], [x + 2.7, y + rr(-.3, .3), z - rr(-.8, .8)], .75, .32, 5, i % 3 === 0 ? -1 : 0, 2); if (i % 2 === 0) if (z < 180) signs.push([x, y - .30, z, .50]); } }
 // ================= Manger Square and forecourt =================
 chunk('square');
 quad([-42, 0, 104], [84, 0, 0], [0, 0, -62], M.flag, .55); quad([-16, 0, 42], [29, 0, 0], [0, 0, -42], M.flag, .4); quad([-42, 0, 42], [26, 0, 0], [0, 0, -40], M.roof, 2); quad([13, 0, 42], [29, 0, 0], [0, 0, -40], M.roof, 3);

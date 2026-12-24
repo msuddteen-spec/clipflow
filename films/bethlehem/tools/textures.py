@@ -28,7 +28,7 @@ def layer(i):
     m = 1.0
     if i in (0, 1):  # ashlar / rubble limestone
         H, ID, n = courses(3 + i, (74, 118) if i == 0 else (60, 110), 90 if i == 0 else 60, 260 if i == 0 else 170, 3); w = 3.5 if i == 0 else 9
-        w = w * (.30 if i == 0 else 1); a, b = fbm(11 + i, 1.4), fbm(12 + i, 1.4); H = warp(H, a * w, b * w); ID = map_coordinates(ID, [(Y * S + b * w) % S, (X * S + a * w) % S], order=0, mode='wrap')
+        w = w * .30; a, b = fbm(11 + i, 1.4), fbm(12 + i, 1.4); H = warp(H, a * w, b * w); ID = map_coordinates(ID, [(Y * S + b * w) % S, (X * S + a * w) % S], order=0, mode='wrap')
         e = ssm(1.5, 11 if i == 0 else 20, H); r = fbm(20 + i, .9, 8); big = fbm(21 + i, 1.8, 1, 20); pit = np.clip(fbm(22 + i, .5, 30) - 1.6, 0, 2)
         h = e * (1 if i == 0 else 1.7) + .10 * r * e + tone(ID, n, 5, .10) * e - .35 * pit * e; c = col(.72, .60, .44) * (1 + tone(ID, n, 6, .10)[..., None] + .05 * r[..., None] + .07 * big[..., None]); c = c * (1 + tone(ID, n, 7, .05)[..., None] * col(1, .2, -1)); c *= (.50 + .50 * e)[..., None] * (1 - .25 * pit)[..., None]; c = c * (1 - .20 * ssm(.4, 2, fbm(23 + i, 1.7, 2, 60)))[..., None]; ro = .82 + .06 * r; k = 7
     elif i == 2:  # worn, polished paving
