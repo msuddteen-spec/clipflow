@@ -57,7 +57,7 @@ def s2(t, u):  # crane: out of the trees, the village opens
 def s3(t, u):  # straight down, turning
     k = glide(u); a = np.radians(lerp(24, -22, k)); z = lerp(112, 74, k); c = A(2.5, -19.5) + A(3, 2) * (k - .5); return dict(e=A(*c, 1.6 + z), f=A(0, 0, -1), up=A(np.sin(a), np.cos(a), 0), fov=44, focus=z - 6, lens=.10, a=(1, 1, 1, 0), again=2.6, moon=(118, 24, .36), haze=.0006, lamps=4.2, expo=1.22, snow=.8, spark=.6)
 def s4(t, u):  # long lens round the spire, the great tree slides across
-    k = glide(u); az = lerp(-47, -25, k); d = 66.; q = C0 + d * A(np.sin(np.radians(az)), np.cos(np.radians(az))); e = A(*q, 13.5 - 4.5 * k); return dict(e=e, p=A(C0[0] - 1.2, C0[1], 11.2), fov=27, focus=lerp(30, 61, ss(.18, .52, u)), lens=.075, a=(1.2, 1, 1, OF[3][1]), at=OF[3][0], again=2.4, moon=(20, 26, .34), haze=.0012, lamps=2.7, expo=1.0, snow=.6)
+    k = glide(u); az = lerp(-45.5, -29, k); d = 66.; q = C0 + d * A(np.sin(np.radians(az)), np.cos(np.radians(az))); e = A(*q, 13.5 - 4.5 * k); return dict(e=e, p=A(C0[0] - 1.2, C0[1], 11.2), fov=27, focus=lerp(30, 61, ss(.18, .52, u)), lens=.075, a=(1.2, 1, 1, OF[3][1]), at=OF[3][0], again=2.4, moon=(20, 26, .34), haze=.0012, lamps=2.7, expo=1.0, snow=.6)
 def s5(t, u):  # low along the Arctic Circle
     k = glide(u); e = A(lerp(-40.2, -18.5, k), lerp(-22.9, -22.35, k), 1.62 + lerp(.42, 1.15, sm(0, 1, u))); tg = A(lerp(-5, 16, k), lerp(-20.9, -20.4, k), lerp(5.6, 7.4, k)); return dict(e=e, p=tg, fov=46, focus=lerp(7.2, 38, sm(.28, .80, u)), lens=.034, a=(1.2, 1, 1, OF[4][1]), at=OF[4][0], again=2.3, moon=(200, 24, .32), haze=.0020, lamps=2.5, expo=1.0, snow=.9)
 SX = lambda t: -455 + 6.2 * (t - 35)
